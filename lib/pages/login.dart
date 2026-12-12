@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'signup.dart';
 
 class LogIn extends StatefulWidget {
   const LogIn({super.key});
@@ -8,12 +9,12 @@ class LogIn extends StatefulWidget {
 }
 
 class _LogInState extends State<LogIn> {
-  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _loginController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _loginController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -129,19 +130,19 @@ class _LogInState extends State<LogIn> {
                   ),
 
                   const SizedBox(height: 24.0),
-                  const Text("Email", 
+                  const Text("Email or Username", 
                     style: TextStyle(
                       color: Color.fromARGB(157, 0, 0, 0), 
                       fontSize: 21.0, 
                       fontWeight: FontWeight.w400)
                     ),
                     TextField(
-                      controller: _emailController,
+                      controller: _loginController,
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
-                        hintText: "Enter Email", 
+                        hintText: "Enter Email or Username", 
                         hintStyle: TextStyle(color: Color.fromARGB(96, 0, 0, 0)),
-                        suffixIcon: Icon(Icons.email, color: Color.fromARGB(141, 0, 0, 0)),
+                        suffixIcon: Icon(Icons.person_outline, color: Color.fromARGB(141, 0, 0, 0)),
                       ),
                     ),
 
@@ -189,7 +190,18 @@ class _LogInState extends State<LogIn> {
                       height: 54,
                       child: ElevatedButton(
                         onPressed: () {
-                          //Access inputs via _emailController and _passwordController
+                          final input = _loginController.text.trim();
+                          final password = _passwordController.text.trim();
+
+                          if (input.isEmpty || password.isEmpty) return;
+
+                          final bool isEmail = input.contains('@');
+
+                          if (isEmail) {
+                            // Log in directly with email and password
+                          } else {
+                            // look up the users email from the username and then log in with email and password
+                          }
                         },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xff6b63ff),
@@ -223,7 +235,13 @@ class _LogInState extends State<LogIn> {
                         ),
                         GestureDetector(
                           onTap: () {
-                            //ADD SIGN UP PAGE HERE
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                fullscreenDialog: true,
+                                builder: (context) => const SignUpPage(),
+                              ),
+                            );
                           },
                           child: const Text(
                             "Sign Up",

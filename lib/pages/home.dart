@@ -25,8 +25,8 @@ class _NavigationExampleState extends State<NavigationExample> {
       icon: Icons.emoji_events_rounded,
     ), // Index 1, replace with same code as Home Page to get rid of coming soon
     const ComingSoonView(
-      title: 'Leaderboards',
-      subtitle: 'Compete with others and climb the ranks soon!',
+      title: 'Leaderboards?',
+      subtitle: 'Filler, not enough content for leaderboards, but 4 icon nav bar looks good compared to 3, friends? messages with friends?',
       icon: Icons.bar_chart_rounded,
     ), // Index 2, replace with same code as Home Page to get rid of coming soon
     const LogIn(), // Index 3

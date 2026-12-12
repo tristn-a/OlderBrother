@@ -1,4 +1,7 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'auth_service.dart';
 
 class SignUpPage extends StatefulWidget {
   const SignUpPage({super.key});
@@ -9,23 +12,90 @@ class SignUpPage extends StatefulWidget {
 
 class _SignUpPageState extends State<SignUpPage> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
+  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _isLoading = false;
 
   @override
   void dispose() {
-    _nameController.dispose();
+    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
-  void _handleSignUp() {
-    if (_formKey.currentState!.validate()) {
-      // Add account creation logic here 
-      Navigator.pop(context);
+  Future<void> _handleSignUp() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+    final username = _usernameController.text.trim().toLowerCase();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    try {
+      // 1. Check if username is already taken
+      final existing = await FirebaseFirestore.instance
+          .collection('users')
+          .where('username', isEqualTo: username)
+          .limit(1)
+          .get();
+
+      if (existing.docs.isNotEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Username is already taken')),
+          );
+        }
+        return;
+      }
+
+      // 2. Create account in Firebase Auth
+      final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+
+      // 3. Save username & email mapping in Firestore
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(cred.user!.uid)
+          .set({
+        'username': username,
+        'email': email,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      // Close the SignUp sheet (StreamBuilder in main.dart will show Home)
+      if (mounted) Navigator.pop(context);
+    } on FirebaseAuthException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.message ?? 'Sign up failed')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _handleSocialAuth(
+      Future<UserCredential?> Function() authMethod) async {
+    setState(() => _isLoading = true);
+    try {
+      final cred = await authMethod();
+      if (cred != null && mounted) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Authentication failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -73,9 +143,10 @@ class _SignUpPageState extends State<SignUpPage> {
                 children: [
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () {
-                        // ADD GOOGLE SIGN UP LOGIC HERE
-                      },
+                      onPressed: _isLoading
+                          ? null
+                          : () => _handleSocialAuth(
+                              AuthService.signInWithGoogle),
                       icon: const Icon(
                         Icons.g_mobiledata,
                         size: 32,
@@ -101,9 +172,10 @@ class _SignUpPageState extends State<SignUpPage> {
                   const SizedBox(width: 14),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () {
-                        // ADD FACEBOOK SIGN UP LOGIC HERE
-                      },
+                      onPressed: _isLoading
+                          ? null
+                          : () => _handleSocialAuth(
+                              AuthService.signInWithFacebook),
                       icon: const Icon(
                         Icons.facebook,
                         size: 24,
@@ -147,7 +219,7 @@ class _SignUpPageState extends State<SignUpPage> {
                 ],
               ),
 
-              // Full Name
+              // Username
               const SizedBox(height: 24.0),
               const Text(
                 "Username",
@@ -158,7 +230,7 @@ class _SignUpPageState extends State<SignUpPage> {
                 ),
               ),
               TextFormField(
-                controller: _nameController,
+                controller: _usernameController,
                 autocorrect: false,
                 decoration: const InputDecoration(
                   hintText: "Choose a Username",
@@ -176,6 +248,7 @@ class _SignUpPageState extends State<SignUpPage> {
                   return null;
                 },
               ),
+
               // Email
               const SizedBox(height: 22.0),
               const Text(
@@ -215,7 +288,9 @@ class _SignUpPageState extends State<SignUpPage> {
                 obscureText: _obscurePassword,
                 decoration: InputDecoration(
                   hintText: "Create Password",
-                  hintStyle: const TextStyle(color: Color.fromARGB(96, 0, 0, 0)),
+                  hintStyle: const TextStyle(
+                    color: Color.fromARGB(96, 0, 0, 0),
+                  ),
                   suffixIcon: IconButton(
                     icon: Icon(
                       _obscurePassword
@@ -231,14 +306,13 @@ class _SignUpPageState extends State<SignUpPage> {
                     ? 'Password must be at least 6 characters'
                     : null,
               ),
-
               // Sign Up Button
               const SizedBox(height: 30.0),
               SizedBox(
                 width: double.infinity,
                 height: 54,
                 child: ElevatedButton(
-                  onPressed: _handleSignUp,
+                  onPressed: _isLoading ? null : _handleSignUp,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xff6b63ff),
                     foregroundColor: Colors.white,
@@ -247,16 +321,24 @@ class _SignUpPageState extends State<SignUpPage> {
                       borderRadius: BorderRadius.circular(16),
                     ),
                   ),
-                  child: const Text(
-                    'Sign Up',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                  child: _isLoading
+                      ? const SizedBox(
+                          height: 24,
+                          width: 24,
+                          child: CircularProgressIndicator(
+                            color: Colors.white,
+                            strokeWidth: 2.5,
+                          ),
+                        )
+                      : const Text(
+                          'Sign Up',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                 ),
               ),
-
               // Return to Login
               const SizedBox(height: 16.0),
               Row(

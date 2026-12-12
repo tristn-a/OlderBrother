@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'login.dart';
 import 'coming_soon_view.dart';
 import 'settings_sheet.dart';
 import 'home_view.dart';
+import 'account_view.dart';
 
 class NavigationExample extends StatefulWidget {
   const NavigationExample({super.key});
@@ -29,7 +29,7 @@ class _NavigationExampleState extends State<NavigationExample> {
       subtitle: 'Filler, not enough content for leaderboards, but 4 icon nav bar looks good compared to 3, friends? messages with friends?',
       icon: Icons.bar_chart_rounded,
     ), // Index 2, replace with same code as Home Page to get rid of coming soon
-    const LogIn(), // Index 3
+    const AccountView(), // Index 3
   ];
 
   Widget _buildActiveIcon(IconData icon, ColorScheme colorScheme) {

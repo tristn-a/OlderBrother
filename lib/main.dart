@@ -1,7 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'firebase_options.dart';
 import 'pages/home.dart';
 
-void main() => runApp(const NavigationBarApp());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+  runApp(const NavigationBarApp());
+}
 
 class NavigationBarApp extends StatelessWidget {
   const NavigationBarApp({super.key});
@@ -12,16 +20,14 @@ class NavigationBarApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        //background color of all pages
         scaffoldBackgroundColor: Colors.white,
-
-        //replaces flutters default purple with light blue for ui
         colorScheme: ColorScheme.fromSeed(
           seedColor: Colors.lightBlue,
           brightness: Brightness.light,
           surface: Colors.white,
         ),
       ),
-      home: NavigationExample());
+      home: const NavigationExample(),
+    );
   }
 }

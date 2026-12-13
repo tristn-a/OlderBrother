@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Rubik's Cube</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: transparent; /*set to what settings have set later */
+            touch-action: none;
+            user-select: none;
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+    </style>
+    <script src="three.min.js"></script>
+    <script src="OrbitControls.js"></script>
+</head>
+<body>
+    <script>
+        // Scene/camera setup
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(5.5, 5.5, 5.5);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.enablePan = false;
+        controls.enableZoom = false;
+
+        // the 27 cubies
+        const cubies = [];
+        const cubieSize = 0.96; //size of cubies, not 1 so theres a small gap
+        const colors = {
+            R: 0xb90000, // Right is Red
+            L: 0xff5900, //Left is orange
+            U: 0xffff00, // Up is yellow
+            D: 0xffffff, // Down is white
+            F: 0x009900, // Front is green
+            B: 0x0000ff,  // Back is blue
+            core: 0x1a1a1a // Core is dark gray
+        };
+
+        const geometry = new THREE.BoxGeometry(cubieSize, cubieSize, cubieSize);
+
+        for (let x = -1; x <= 1; x++) {
+            for (let y = -1; y <= 1; y++) {
+                for (let z = -1; z <= 1; z++) {
+                    const materials = [
+                        new THREE.MeshBasicMaterial({ color: colors.R }), // Right
+                        new THREE.MeshBasicMaterial({ color: colors.L }), // Left
+                        new THREE.MeshBasicMaterial({ color: colors.U }), // Up
+                        new THREE.MeshBasicMaterial({ color: colors.D }), // Down
+                        new THREE.MeshBasicMaterial({ color: colors.F }), // Front
+                        new THREE.MeshBasicMaterial({ color: colors.B })  // Back
+                    ];
+
+                    const cubie = new THREE.Mesh(geometry, materials);
+                    cubie.position.set(x, y, z);
+                    scene.add(cubie);
+                    cubies.push(cubie);
+                }
+            }
+        }
+
+        //touch logic
+        const raycaster = new THREE.Raycaster();
+        const pointer = new THREE.Vector2();
+        let isDragging = false;
+        let isAnimating = false;
+        let startPoint = { x: 0, y: 0 };
+        let intersectedCubie = null;
+        let intersectedNormal = null;
+
+        function getPointerCoords(e) {
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            pointer.x = (clientX / window.innerWidth) * 2 - 1;
+            pointer.y = -(clientY / window.innerHeight) * 2 + 1;
+            return { x: clientX, y: clientY };
+        }
+
+        function onPointerDown(e) {
+            if (isAnimating) return;
+            const coords = getPointerCoords(e);
+            raycaster.setFromCamera(pointer, camera);
+            const intersects = raycaster.intersectObjects(cubies);
+
+            if (intersects.length > 0) {
+                controls.enabled = false;
+                isDragging = true;
+                startPoint = coords;
+                intersectedCubie = intersects[0].object;
+                intersectedNormal = intersects[0].face.normal.clone()
+                    .applyQuaternion(intersectedCubie.quaternion)
+                    .round();
+               }
+        }
+
+        function onPointerMove(e) {
+            if (!isDragging || isAnimating || !intersectedCubie) return;
+            const coords = getPointerCoords(e);
+            const deltaX = coords.x - startPoint.x;
+            const deltaY = coords.y - startPoint.y;
+
+            if (Math.hypot(deltaX, deltaY) < 20) return; // Ignore small movements
+
+            isDragging = false;
+            controls.enabled = true;
+            determineRotation(deltaX, deltaY);
+            }
+
+            function onPointerUp() {
+                isDragging = false;
+                controls.enabled = true;
+                intersectedCubie = null;
+            }
+
+            window.addEventListener('pointerdown', onPointerDown);
+            window.addEventListener('pointermove', onPointerMove);
+            window.addEventListener('pointerup', onPointerUp);
+
+            //rotation math/logic
+            function determineRotation(deltaX, deltaY) {
+                const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+                const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+                const swipeWorld = camRight.multiplyScalar(deltaX).add(camUp.multiplyScalar(-deltaY)).normalize();
+
+                const rotAxisVec = new THREE.Vector3().crossVectors(intersectedNormal, swipeWorld);
+                const absX = Math.abs(rotAxisVec.x);
+                const absY = Math.abs(rotAxisVec.y);
+                const absZ = Math.abs(rotAxisVec.z);
+
+                let axis = 'x';
+                let dir = Math.sign(rotAxisVec.x);
+                if (absY > absX && absY > absZ) { axis = 'y'; dir = Math.sign(rotAxisVec.y); }
+                else if (absZ > absX && absZ > absY) { axis = 'z'; dir = Math.sign(rotAxisVec.z); }
+
+                const sliceCoord = Math.round(intersectedCubie.position[axis]);
+                rotateSlice(axis, sliceCoord, dir);
+            }
+
+            function rotateSlice(axis, coord, dir) {
+                isAnimating = true;
+                const pivot = new THREE.Group();
+                scene.add(pivot);
+
+                const sliceCubies = cubies.filter(c => Math.round(c.position[axis]) === coord);
+                sliceCubies.forEach(c => pivot.attach(c));
+
+                const targetAngle = (Math.PI / 2) * dir;
+                const duration = 220; // milliseconds
+                const startTime = performance.now();
+
+                function animateTurn(now) {
+                    const elapsed = now - startTime;
+                    const t = Math.min(elapsed / duration, 1);
+                    const ease = 1 - Math.pow(1 - t, 3);
+                    pivot.rotation[axis] = targetAngle * ease;
+
+                    if (t < 1) {
+                        requestAnimationFrame(animateTurn);
+                    } else {
+                        pivot.updateMatrixWorld();
+                        sliceCubies.forEach(c => {
+                        scene.attach(c);
+                        c.position.set(
+                            Math.round(c.position.x),
+                            Math.round(c.position.y),
+                            Math.round(c.position.z)
+                        );
+                    });
+                    scene.remove(pivot);
+                    isAnimating = false;
+                }
+            }
+            requestAnimationFrame(animateTurn);
+        }
+
+        // Animation loop
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+    </script>
+</body>
+</html>

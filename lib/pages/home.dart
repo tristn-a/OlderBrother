@@ -3,6 +3,7 @@ import 'coming_soon_view.dart';
 import 'settings_sheet.dart';
 import 'home_view.dart';
 import 'account_view.dart';
+import 'rubiks_cube_page.dart';
 
 class NavigationExample extends StatefulWidget {
   const NavigationExample({super.key});
@@ -24,11 +25,7 @@ class _NavigationExampleState extends State<NavigationExample> {
       subtitle: 'Track your finished lessons here soon!',
       icon: Icons.emoji_events_rounded,
     ), // Index 1, replace with same code as Home Page to get rid of coming soon
-    const ComingSoonView(
-      title: 'Leaderboards?',
-      subtitle: 'Filler, not enough content for leaderboards, but 4 icon nav bar looks good compared to 3, friends? messages with friends?',
-      icon: Icons.bar_chart_rounded,
-    ), // Index 2, replace with same code as Home Page to get rid of coming soon
+    const RubiksCubeView(),  // Index 2
     const AccountView(), // Index 3
   ];
 
@@ -59,10 +56,10 @@ class _NavigationExampleState extends State<NavigationExample> {
       preferredSize: const Size.fromHeight(64),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: colorScheme.surface,
           border: Border(
             bottom: BorderSide(
-              color: Colors.grey.shade200,
+              color: colorScheme.outlineVariant,
               width: 1,
             ),
           ),
@@ -75,13 +72,13 @@ class _NavigationExampleState extends State<NavigationExample> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 //App Title here, replace with image here if needed
-                const Text(
+                Text(
                   "Older Brother",
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.5,
-                    color: Colors.black87,
+                    color: colorScheme.onSurface,
                   ),
                 ),
 
@@ -99,9 +96,9 @@ class _NavigationExampleState extends State<NavigationExample> {
                               isLoggedIn: isLoggedIn,
                             );
                           },
-                          icon: const Icon(
+                          icon: Icon(
                             Icons.settings_outlined,
-                            color: Colors.black87,
+                            color: colorScheme.onSurface,
                             size: 26,
                           ),
                           tooltip: 'Settings',

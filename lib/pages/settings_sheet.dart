@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'theme_controller.dart';
 
 class SettingsBottomSheet extends StatelessWidget {
   final bool isLoggedIn;
@@ -19,7 +20,7 @@ class SettingsBottomSheet extends StatelessWidget {
         return Align(
           alignment: Alignment.centerRight,
           child: Material(
-            color: Colors.white,
+            color: Theme.of(context).colorScheme.surface,
             borderRadius: const BorderRadius.horizontal(
               left: Radius.circular(24),
             ),
@@ -106,12 +107,26 @@ class SettingsBottomSheet extends StatelessWidget {
                 //App settings, always visibile, regardless of account signed in or not
 
                 _buildSectionHeader('App Settings'),
-                ListTile(
-                  leading: const Icon(Icons.dark_mode_outlined),
-                  title: const Text('Appearance'),
-                  trailing: const Text('System', style:TextStyle(color: Colors.grey)),
-                  onTap: () {
-                    //Add toggling themes logic here
+                ValueListenableBuilder<ThemeMode>(
+                  valueListenable: ThemeController.themeMode,
+                  builder: (context, mode, _) {
+                    return ListTile(
+                      leading: Icon(
+                        mode == ThemeMode.dark
+                          ? Icons.dark_mode_outlined
+                          : mode == ThemeMode.light
+                            ? Icons.light_mode_outlined
+                            : Icons.brightness_auto_outlined,
+                      ),
+                      title: const Text('Appearance'),
+                      trailing: Text(
+                        ThemeController.currentLabel,
+                        style: const TextStyle(color: Colors.grey),
+                      ),
+                      onTap: () {
+                        ThemeController.cycleTheme();
+                      },
+                    );
                   },
                 ),
                 ListTile(

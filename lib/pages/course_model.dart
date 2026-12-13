@@ -52,7 +52,7 @@ const List<Course> mockCourses = [
     id: '2',
     title: 'Solving a Rubix Cube',
     category: 'Puzzles',
-    rating: 4.7,
+    rating: 5.0,
     durationMinutes: 25,
     difficulty: Difficulty.intermediate,
     accentColor: Colors.green,

@@ -143,8 +143,11 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? const Color(0xFF121218) : Colors.white;
+    final textColor = isDark ? Colors.white : Colors.black87;
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: bgColor,
       body: AnimatedBuilder(
         animation: _shakeController,
         builder: (context, child) {
@@ -178,10 +181,10 @@ class _SplashScreenState extends State<SplashScreen>
                   children: [
                     Image.asset('assets/KiwiDrivers.png', width: 200, height: 200),
                     const SizedBox(height: 16),
-                    const Text(
-                      "KiwiDrivers",
+                    Text(
+                      "DrivingKiwis",
                       style: TextStyle(
-                        color: Colors.black87,
+                        color: textColor,
                         fontSize: 30,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 3.0,
@@ -194,70 +197,78 @@ class _SplashScreenState extends State<SplashScreen>
               // ===============================================================
               // STAGES 2, 3, 4: Vertically Stacked Title + Impact Banners
               // ===============================================================
-              Column(
-                mainAxisSize: MainAxisSize.min,
+              Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
                 children: [
-                  // TOP: Banner 2 ("How to be")
-                  AnimatedScale(
-                    scale: _showBanner2 ? 2.0 : 6.8,
-                    duration: banner2DropDuration,
-                    curve: Curves.easeInExpo,
+                  // 1. BOTTOM LAYER: Main App Title ("Older Brother")
+                  Transform.translate(
+                    offset: const Offset(0, 56), // Pushes title down below banners
                     child: AnimatedOpacity(
-                      opacity: _showBanner2 ? 1.0 : 0.0,
-                      duration: Duration(
-                        milliseconds: (banner2DropDuration.inMilliseconds * 0.4)
-                            .round(),
-                      ),
-                      child: Transform.rotate(
-                        angle: -4 * math.pi / 180, // Slight energetic tilt
-                        child: _buildBanner(
-                          text: "How to be",
-                          backgroundColor: Colors.amber.shade400,
-                          textColor: Colors.black,
+                      opacity: _titleOpacity,
+                      duration: titleFadeInDuration,
+                      curve: Curves.easeIn,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                        child: Text(
+                          "Older Brother",
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: 54,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -1.0,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
 
-                  // MIDDLE: Banner 1 ("the cooler") right above "Older Brother"
-                  AnimatedScale(
-                    scale: _showBanner1 ? 2.0 : 6.8,
-                    duration: banner1DropDuration,
-                    curve: Curves.easeInExpo,
-                    child: AnimatedOpacity(
-                      opacity: _showBanner1 ? 1.0 : 0.0,
-                      duration: Duration(
-                        milliseconds: (banner1DropDuration.inMilliseconds * 0.4)
-                            .round(),
-                      ),
-                      child: Transform.rotate(
-                        angle: 3 * math.pi / 180, // Slight opposite tilt
-                        child: _buildBanner(
-                          text: "the cooler",
-                          backgroundColor: const Color(0xff6b63ff),
-                          textColor: Colors.white,
+                  // 2. MIDDLE LAYER: Banner 1 ("the cooler")
+                  Transform.translate(
+                    offset: const Offset(0, -34), // Positioned right above "Older Brother"
+                    child: AnimatedScale(
+                      scale: _showBanner1 ? 2.0 : 6.8,
+                      duration: banner1DropDuration,
+                      curve: Curves.easeInExpo,
+                      child: AnimatedOpacity(
+                        opacity: _showBanner1 ? 1.0 : 0.0,
+                        duration: Duration(
+                          milliseconds: (banner1DropDuration.inMilliseconds * 0.4)
+                              .round(),
+                        ),
+                        child: Transform.rotate(
+                          angle: 3 * math.pi / 180,
+                          child: _buildBanner(
+                            text: "the cooler",
+                            backgroundColor: const Color(0xff6b63ff),
+                            textColor: Colors.white,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
 
-                  // BOTTOM: Main App Title ("Older Brother")
-                  AnimatedOpacity(
-                    opacity: _titleOpacity,
-                    duration: titleFadeInDuration,
-                    curve: Curves.easeIn,
-                    child: const Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 24.0),
-                      child: Text(
-                        "Older Brother",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Colors.black,
-                          fontSize: 54,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -1.0,
+                  // 3. TOP LAYER (Renders Last): Banner 2 ("How to be")
+                  Transform.translate(
+                    offset: const Offset(0, -102), // Slightly higher, overlapping "the cooler"
+                    child: AnimatedScale(
+                      scale: _showBanner2 ? 2.0 : 6.8,
+                      duration: banner2DropDuration,
+                      curve: Curves.easeInExpo,
+                      child: AnimatedOpacity(
+                        opacity: _showBanner2 ? 1.0 : 0.0,
+                        duration: Duration(
+                          milliseconds: (banner2DropDuration.inMilliseconds * 0.4)
+                              .round(),
+                        ),
+                        child: Transform.rotate(
+                          angle: -4 * math.pi / 180,
+                          child: _buildBanner(
+                            text: "How to be",
+                            backgroundColor: Colors.amber.shade400,
+                            textColor: Colors.black,
+                          ),
                         ),
                       ),
                     ),
@@ -276,15 +287,17 @@ class _SplashScreenState extends State<SplashScreen>
     required Color backgroundColor,
     required Color textColor,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 8),
       decoration: BoxDecoration(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.black, width: 2.5),
+        border: Border.all(color: isDark ? Colors.white : Colors.black, width: 2.5),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.32),
+            color: Colors.black.withValues(alpha: isDark ? 0.6 : 0.32),
             blurRadius: 14,
             offset: const Offset(0, 6),
           ),

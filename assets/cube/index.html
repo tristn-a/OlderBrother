@@ -1,34 +1,48 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Rubik's Cube</title>
+    <title>3D Rubik's Cube Course Engine</title>
     <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        html, body {
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
             width: 100%;
             height: 100%;
             overflow: hidden;
-            background-color: transparent; /*set to what settings have set later */
+            background-color: transparent;
             touch-action: none;
             user-select: none;
         }
-        canvas { display: block; width: 100%; height: 100%; }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
     </style>
     <script src="three.min.js"></script>
     <script src="OrbitControls.js"></script>
 </head>
+
 <body>
     <script>
-        // Scene/camera setup
         const scene = new THREE.Scene();
-        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const width = window.innerWidth || 360;
+        const height = window.innerHeight || 400;
+        const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
         camera.position.set(5.5, 5.5, 5.5);
 
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(width, height);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
         document.body.appendChild(renderer.domElement);
 
         const controls = new THREE.OrbitControls(camera, renderer.domElement);
@@ -36,17 +50,34 @@
         controls.enablePan = false;
         controls.enableZoom = false;
 
-        // the 27 cubies
+        let currentStage = 8;
+        let turnCount = 0;
+        let hasOrbited = false;
+        const moveQueue = [];
+        let isDragging = false;
+        let isAnimating = false;
+        let startPoint = { x: 0, y: 0 };
+        let intersectedCubie = null;
+        let intersectedNormal = null;
+
+        controls.addEventListener('change', () => {
+            if (!hasOrbited && currentStage === 0) {
+                hasOrbited = true;
+                sendToFlutter('CAMERA_ORBITED');
+            }
+        });
+
         const cubies = [];
-        const cubieSize = 0.96; //size of cubies, not 1 so theres a small gap
-        const colors = {
-            R: 0xb90000, // Right is Red
-            L: 0xff5900, //Left is orange
-            U: 0xffff00, // Up is yellow
-            D: 0xffffff, // Down is white
-            F: 0x009900, // Front is green
-            B: 0x0000ff,  // Back is blue
-            core: 0x1a1a1a // Core is dark gray
+        const cubieSize = 0.96;
+        const COLORS = {
+            R: 0xb90000,
+            L: 0xff5900,
+            U: 0xffffff,
+            D: 0xffd500,
+            F: 0x009b48,
+            B: 0x0045ad,
+            core: 0x1a1a1a,
+            dimmed: 0x55555e
         };
 
         const geometry = new THREE.BoxGeometry(cubieSize, cubieSize, cubieSize);
@@ -54,123 +85,291 @@
         for (let x = -1; x <= 1; x++) {
             for (let y = -1; y <= 1; y++) {
                 for (let z = -1; z <= 1; z++) {
-                    const materials = [
-                        new THREE.MeshBasicMaterial({ color: colors.R }), // Right
-                        new THREE.MeshBasicMaterial({ color: colors.L }), // Left
-                        new THREE.MeshBasicMaterial({ color: colors.U }), // Up
-                        new THREE.MeshBasicMaterial({ color: colors.D }), // Down
-                        new THREE.MeshBasicMaterial({ color: colors.F }), // Front
-                        new THREE.MeshBasicMaterial({ color: colors.B })  // Back
+                    const homeColors = [
+                        x === 1 ? COLORS.R : COLORS.core,
+                        x === -1 ? COLORS.L : COLORS.core,
+                        y === 1 ? COLORS.U : COLORS.core,
+                        y === -1 ? COLORS.D : COLORS.core,
+                        z === 1 ? COLORS.F : COLORS.core,
+                        z === -1 ? COLORS.B : COLORS.core,
                     ];
 
+                    const materials = homeColors.map(c => new THREE.MeshBasicMaterial({ color: c }));
                     const cubie = new THREE.Mesh(geometry, materials);
                     cubie.position.set(x, y, z);
+
+                    const nonZeroAxes = (x !== 0 ? 1 : 0) + (y !== 0 ? 1 : 0) + (z !== 0 ? 1 : 0);
+                    const pieceType = nonZeroAxes === 1 ? 'center' : (nonZeroAxes === 2 ? 'edge' : 'corner');
+
+                    cubie.userData = {
+                        home: { x, y, z },
+                        homeColors: [...homeColors],
+                        type: pieceType
+                    };
+
                     scene.add(cubie);
                     cubies.push(cubie);
                 }
             }
         }
 
-        //touch logic
+        function isCubieRelevantForStage(cubie, stage) {
+            const { y } = cubie.userData.home;
+            const type = cubie.userData.type;
+            if (stage === 0 || stage >= 8) return true;
+            if (type === 'center') return true;
+            if (stage === 1) return y === 1 && type === 'edge';
+            if (stage === 2) return y === 1;
+            if (stage === 3) return y >= 0;
+            return true;
+        }
+
+        function applyStageMask(stage) {
+            cubies.forEach(cubie => {
+                const relevant = isCubieRelevantForStage(cubie, stage);
+                cubie.material.forEach((mat, idx) => {
+                    const origColor = cubie.userData.homeColors[idx];
+                    if (origColor === COLORS.core) {
+                        mat.color.setHex(COLORS.core);
+                    } else {
+                        mat.color.setHex(relevant ? origColor : COLORS.dimmed);
+                    }
+                });
+            });
+        }
+
+        function isCubieSolved(cubie) {
+            const { x, y, z } = cubie.userData.home;
+            const posMatch =
+                Math.round(cubie.position.x) === x &&
+                Math.round(cubie.position.y) === y &&
+                Math.round(cubie.position.z) === z;
+            if (!posMatch) return false;
+            return Math.abs(cubie.quaternion.w) > 0.99;
+        }
+
+        function isYellowCrossOriented() {
+            const yellowEdges = cubies.filter(c => c.userData.home.y === -1 && c.userData.type === 'edge');
+            return yellowEdges.every(edge => {
+                const downVec = new THREE.Vector3(0, -1, 0).applyQuaternion(edge.quaternion);
+                return downVec.y < -0.95;
+            });
+        }
+
+        function areYellowCornersPositioned() {
+            const yellowCorners = cubies.filter(c => c.userData.home.y === -1 && c.userData.type === 'corner');
+            return yellowCorners.every(c =>
+                Math.round(c.position.x) === c.userData.home.x &&
+                Math.round(c.position.y) === c.userData.home.y &&
+                Math.round(c.position.z) === c.userData.home.z
+            );
+        }
+
+        function checkStageComplete() {
+            if (currentStage === 0) return false;
+            let passed = false;
+
+            if (currentStage === 1) {
+                passed = cubies.filter(c => c.userData.home.y === 1 && c.userData.type === 'edge').every(isCubieSolved);
+            } else if (currentStage === 2) {
+                passed = cubies.filter(c => c.userData.home.y === 1).every(isCubieSolved);
+            } else if (currentStage === 3) {
+                passed = cubies.filter(c => c.userData.home.y >= 0).every(isCubieSolved);
+            } else if (currentStage === 4) {
+                const f2lDone = cubies.filter(c => c.userData.home.y >= 0).every(isCubieSolved);
+                passed = f2lDone && isYellowCrossOriented();
+            } else if (currentStage === 5) {
+                passed = cubies.filter(c => c.userData.home.y >= 0 || c.userData.type === 'edge').every(isCubieSolved);
+            } else if (currentStage === 6) {
+                const edgesDone = cubies.filter(c => c.userData.home.y >= 0 || c.userData.type === 'edge').every(isCubieSolved);
+                passed = edgesDone && areYellowCornersPositioned();
+            } else if (currentStage >= 7) {
+                passed = cubies.every(isCubieSolved);
+            }
+
+            if (passed) {
+                sendToFlutter('STAGE_COMPLETE:' + currentStage);
+            }
+            return passed;
+        }
+
+        function sendToFlutter(message) {
+            if (window.CubeCourseBridge) {
+                window.CubeCourseBridge.postMessage(message);
+            }
+        }
+
+        function resetCube() {
+            isAnimating = false;
+            moveQueue.length = 0;
+            cubies.forEach(cubie => {
+                const { x, y, z } = cubie.userData.home;
+                cubie.position.set(x, y, z);
+                cubie.quaternion.identity();
+                cubie.rotation.set(0, 0, 0);
+            });
+            applyStageMask(currentStage);
+        }
+
+        function applyInstantMove(axis, coord, dir) {
+            const pivot = new THREE.Group();
+            scene.add(pivot);
+            const sliceCubies = cubies.filter(c => Math.round(c.position[axis]) === coord);
+            sliceCubies.forEach(c => pivot.attach(c));
+            pivot.rotation[axis] = (Math.PI / 2) * dir;
+            pivot.updateMatrixWorld();
+            sliceCubies.forEach(c => {
+                scene.attach(c);
+                c.position.set(
+                    Math.round(c.position.x),
+                    Math.round(c.position.y),
+                    Math.round(c.position.z)
+                );
+            });
+            scene.remove(pivot);
+        }
+
+        window.setStage = function (stageNumber, autoScramble) {
+            if (autoScramble === undefined) autoScramble = true;
+            currentStage = stageNumber;
+            turnCount = 0;
+            hasOrbited = false;
+            resetCube();
+
+            if (stageNumber >= 3 && stageNumber <= 7) {
+                camera.position.set(5.5, -5.0, 5.5);
+            } else {
+                camera.position.set(5.5, 5.5, 5.5);
+            }
+            controls.update();
+
+            if (!autoScramble || stageNumber === 0) return;
+
+            const stageScrambles = {
+                1: [['y', 1, 1], ['x', 1, 1], ['z', 1, -1], ['y', 1, -1], ['x', -1, 1]],
+                2: [['x', 1, -1], ['y', -1, -1], ['x', 1, 1], ['z', 1, 1], ['y', -1, 1], ['z', 1, -1]],
+                3: [['y', -1, 1], ['x', 1, -1], ['y', -1, -1], ['x', 1, 1], ['y', -1, -1], ['z', 1, 1], ['y', -1, 1], ['z', 1, -1]],
+                4: [['z', 1, 1], ['x', 1, -1], ['y', -1, -1], ['x', 1, 1], ['y', -1, 1], ['z', 1, -1]],
+                5: [['x', 1, -1], ['y', -1, -1], ['x', 1, 1], ['y', -1, -1], ['x', 1, -1], ['y', -1, 2], ['x', 1, 1]],
+                6: [['y', -1, -1], ['x', 1, -1], ['y', -1, 1], ['x', -1, 1], ['y', -1, -1], ['x', 1, 1], ['y', -1, 1], ['x', -1, -1]],
+                7: [['x', 1, 1], ['y', 1, 1], ['x', 1, -1], ['y', 1, -1], ['x', 1, 1], ['y', 1, 1], ['x', 1, -1], ['y', 1, -1], ['y', -1, 1], ['x', 1, 1], ['y', 1, 1], ['x', 1, -1], ['y', 1, -1], ['x', 1, 1], ['y', 1, 1], ['x', 1, -1], ['y', 1, -1], ['y', -1, -1]],
+                8: null
+            };
+
+            if (stageNumber >= 8) {
+                const axes = ['x', 'y', 'z'];
+                const coords = [-1, 0, 1];
+                const dirs = [-1, 1];
+                for (let i = 0; i < 20; i++) {
+                    const a = axes[Math.floor(Math.random() * 3)];
+                    const c = coords[Math.floor(Math.random() * 3)];
+                    const d = dirs[Math.floor(Math.random() * 2)];
+                    applyInstantMove(a, c, d);
+                }
+            } else if (stageScrambles[stageNumber]) {
+                stageScrambles[stageNumber].forEach(([a, c, d]) => applyInstantMove(a, c, d));
+            }
+        };
+
+        window.playAlgorithm = function (algString) {
+            const tokens = algString.trim().split(/\s+/);
+            const map = {
+                "R": ['x', 1, -1], "R'": ['x', 1, 1], "R2": ['x', 1, 2],
+                "L": ['x', -1, 1], "L'": ['x', -1, -1], "L2": ['x', -1, 2],
+                "U": ['y', 1, -1], "U'": ['y', 1, 1], "U2": ['y', 1, 2],
+                "D": ['y', -1, 1], "D'": ['y', -1, -1], "D2": ['y', -1, 2],
+                "F": ['z', 1, -1], "F'": ['z', 1, 1], "F2": ['z', 1, 2],
+                "B": ['z', -1, 1], "B'": ['z', -1, -1], "B2": ['z', -1, 2],
+            };
+            tokens.forEach(t => {
+                if (map[t]) moveQueue.push(map[t]);
+            });
+            processMoveQueue();
+        };
+
+        function processMoveQueue() {
+            if (isAnimating || moveQueue.length === 0) return;
+            const [axis, coord, dir] = moveQueue.shift();
+            rotateSlice(axis, coord, dir, true);
+        }
         const raycaster = new THREE.Raycaster();
         const pointer = new THREE.Vector2();
-        let isDragging = false;
-        let isAnimating = false;
-        let startPoint = { x: 0, y: 0 };
-        let intersectedCubie = null;
-        let intersectedNormal = null;
-
         function getPointerCoords(e) {
-            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            const touch = (e.touches && e.touches.length > 0) ? e.touches.item(0) : e;
+            const clientX = touch.clientX;
+            const clientY = touch.clientY;
             pointer.x = (clientX / window.innerWidth) * 2 - 1;
             pointer.y = -(clientY / window.innerHeight) * 2 + 1;
             return { x: clientX, y: clientY };
         }
-
         function onPointerDown(e) {
             if (isAnimating) return;
             const coords = getPointerCoords(e);
             raycaster.setFromCamera(pointer, camera);
             const intersects = raycaster.intersectObjects(cubies);
-
             if (intersects.length > 0) {
+                const hit = intersects.at(0);
                 controls.enabled = false;
                 isDragging = true;
                 startPoint = coords;
-                intersectedCubie = intersects[0].object;
-                intersectedNormal = intersects[0].face.normal.clone()
+                intersectedCubie = hit.object;
+                intersectedNormal = hit.face.normal.clone()
                     .applyQuaternion(intersectedCubie.quaternion)
                     .round();
-               }
+            }
         }
-
         function onPointerMove(e) {
             if (!isDragging || isAnimating || !intersectedCubie) return;
             const coords = getPointerCoords(e);
-            const deltaX = coords.x - startPoint.x;
-            const deltaY = coords.y - startPoint.y;
-
-            if (Math.hypot(deltaX, deltaY) < 20) return; // Ignore small movements
-
+            const dx = coords.x - startPoint.x;
+            const dy = coords.y - startPoint.y;
+            if (Math.hypot(dx, dy) < 20) return;
             isDragging = false;
             controls.enabled = true;
-            determineRotation(deltaX, deltaY);
-            }
-
-            function onPointerUp() {
-                isDragging = false;
-                controls.enabled = true;
-                intersectedCubie = null;
-            }
-
-            window.addEventListener('pointerdown', onPointerDown);
-            window.addEventListener('pointermove', onPointerMove);
-            window.addEventListener('pointerup', onPointerUp);
-
-            //rotation math/logic
-            function determineRotation(deltaX, deltaY) {
-                const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-                const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-                const swipeWorld = camRight.multiplyScalar(deltaX).add(camUp.multiplyScalar(-deltaY)).normalize();
-
-                const rotAxisVec = new THREE.Vector3().crossVectors(intersectedNormal, swipeWorld);
-                const absX = Math.abs(rotAxisVec.x);
-                const absY = Math.abs(rotAxisVec.y);
-                const absZ = Math.abs(rotAxisVec.z);
-
-                let axis = 'x';
-                let dir = Math.sign(rotAxisVec.x);
-                if (absY > absX && absY > absZ) { axis = 'y'; dir = Math.sign(rotAxisVec.y); }
-                else if (absZ > absX && absZ > absY) { axis = 'z'; dir = Math.sign(rotAxisVec.z); }
-
-                const sliceCoord = Math.round(intersectedCubie.position[axis]);
-                rotateSlice(axis, sliceCoord, dir);
-            }
-
-            function rotateSlice(axis, coord, dir) {
-                isAnimating = true;
-                const pivot = new THREE.Group();
-                scene.add(pivot);
-
-                const sliceCubies = cubies.filter(c => Math.round(c.position[axis]) === coord);
-                sliceCubies.forEach(c => pivot.attach(c));
-
-                const targetAngle = (Math.PI / 2) * dir;
-                const duration = 220; // milliseconds
-                const startTime = performance.now();
-
-                function animateTurn(now) {
-                    const elapsed = now - startTime;
-                    const t = Math.min(elapsed / duration, 1);
-                    const ease = 1 - Math.pow(1 - t, 3);
-                    pivot.rotation[axis] = targetAngle * ease;
-
-                    if (t < 1) {
-                        requestAnimationFrame(animateTurn);
-                    } else {
-                        pivot.updateMatrixWorld();
-                        sliceCubies.forEach(c => {
+            determineRotation(dx, dy);
+        }
+        function onPointerUp() {
+            isDragging = false;
+            controls.enabled = true;
+            intersectedCubie = null;
+        }
+        window.addEventListener('pointerdown', onPointerDown);
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+        function determineRotation(dx, dy) {
+            const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+            const camUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+            const swipeWorld = camRight.multiplyScalar(dx).add(camUp.multiplyScalar(-dy)).normalize();
+            const rotAxisVec = new THREE.Vector3().crossVectors(intersectedNormal, swipeWorld);
+            const absX = Math.abs(rotAxisVec.x);
+            const absY = Math.abs(rotAxisVec.y);
+            const absZ = Math.abs(rotAxisVec.z);
+            let axis = 'x';
+            let dir = Math.sign(rotAxisVec.x);
+            if (absY > absX && absY > absZ) { axis = 'y'; dir = Math.sign(rotAxisVec.y); }
+            else if (absZ > absX && absZ > absY) { axis = 'z'; dir = Math.sign(rotAxisVec.z); }
+            const sliceCoord = Math.round(intersectedCubie.position[axis]);
+            rotateSlice(axis, sliceCoord, dir, false);
+        }
+        function rotateSlice(axis, coord, dir, isQueuedMove) {
+            isAnimating = true;
+            const pivot = new THREE.Group();
+            scene.add(pivot);
+            const sliceCubies = cubies.filter(c => Math.round(c.position[axis]) === coord);
+            sliceCubies.forEach(c => pivot.attach(c));
+            const targetAngle = (Math.PI / 2) * dir;
+            const duration = 220;
+            const startTime = performance.now();
+            function animateTurn(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                const ease = 1 - Math.pow(1 - progress, 3);
+                pivot.rotation[axis] = targetAngle * ease;
+                if (progress < 1) {
+                    requestAnimationFrame(animateTurn);
+                } else {
+                    pivot.updateMatrixWorld();
+                    sliceCubies.forEach(c => {
                         scene.attach(c);
                         c.position.set(
                             Math.round(c.position.x),
@@ -180,23 +379,34 @@
                     });
                     scene.remove(pivot);
                     isAnimating = false;
+                    if (!isQueuedMove) {
+                        turnCount++;
+                        sendToFlutter('TURN_MADE:' + turnCount);
+                        checkStageComplete();
+                    } else {
+                        processMoveQueue();
+                    }
                 }
             }
             requestAnimationFrame(animateTurn);
         }
-
-        // Animation loop
-        window.addEventListener('resize', () => {
+        function handleResize() {
+            if (window.innerWidth === 0 || window.innerHeight === 0) return;
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
-        });
+        }
+        window.addEventListener('resize', handleResize);
         function animate() {
             requestAnimationFrame(animate);
+            if (renderer.domElement.width === 0 && window.innerWidth > 0) {
+                handleResize();
+            }
             controls.update();
             renderer.render(scene, camera);
         }
         animate();
     </script>
 </body>
+
 </html>

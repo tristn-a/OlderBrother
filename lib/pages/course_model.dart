@@ -56,7 +56,7 @@ const List<Course> mockCourses = [
     durationMinutes: 25,
     difficulty: Difficulty.intermediate,
     accentColor: Colors.green,
-    icon: Icons.account_balance_wallet_rounded,
+    icon: Icons.view_in_ar_rounded,
   ),
   Course(
     id: '3',

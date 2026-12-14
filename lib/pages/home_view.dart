@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'course_model.dart';
+import 'rubiks_course_page.dart';
 
 enum SortOption {
   highestRated,
@@ -108,7 +109,7 @@ class _HomeViewState extends State<HomeView> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade100,
+                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: Colors.grey.shade300),
                     ),
@@ -137,7 +138,7 @@ class _HomeViewState extends State<HomeView> {
               // 1-Column / 2-Column Layout Toggle Button
               Container(
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.grey.shade300),
                 ),
@@ -230,13 +231,28 @@ class _CourseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () {
-        // TODO: Navigate to Course Detail / Lesson Reader page
+        if (course.id == '2') {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) => const RubiksCoursePage(),
+            ),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('${course.title} is coming soon!'),
+              behavior: SnackBarBehavior.floating,
+              duration: const Duration(seconds: 2),
+            ),
+          );
+        }
       },
       borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surfaceContainerLow,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: Colors.grey.shade200),
           boxShadow: [

@@ -64,7 +64,7 @@ const List<RubiksCourseStep> rubiksCourseSteps = [
     type: CourseStepType.solvingStage,
     badge: 'Stage 2 of 8',
     title: 'The White Corners',
-    description: "Complete the entire White layer. Place a White corner on top of its target slot, have the cube oriented so the piece you want (on the top layer), is above the slot you want it (the bottom layer) and it is on the right size of the face orientating towards you and repeat the right-hand algorithm until it locks into place. This algorithm not only put it into place, but also continuely rotates it, so if it is in place, but orientated wrong, you can keep doing the same algorithm",
+    description: "Complete the entire White layer. Flip the cube so white is on the bottom. Place a White corner on top of its target slot, have the cube oriented so the piece you want (on the top layer), is above the slot you want it (the bottom layer) and it is on the right size of the face orientating towards you and repeat the right-hand algorithm until it locks into place. This algorithm not only put it into place, but also continuely rotates it, so if it is in place, but orientated wrong, you can keep doing the same algorithm",
     algorithms: ["R U R' U'"],
   ),
 
@@ -74,7 +74,10 @@ const List<RubiksCourseStep> rubiksCourseSteps = [
     badge: 'STAGE 3 OF 8',
     title: 'Middle Layer Edges',
     description:
-        'With the White layer solved, insert the 4 middle-layer edge pieces using either the Left or Right insertion algorithm. Place the desired piece at the top of the face where the color matches. If the pieces other connecting color is on the left of your front facing color, you will use the left insertion algorithm, vis versa for the right side.',
+        "With the White layer solved, insert the 4 middle-layer edge pieces using either the Left or Right insertion algorithm."
+        "Place the desired piece at the top of the face where the color matches." 
+        "If the pieces other connecting color is on the left of your front facing color, you will use the left insertion algorithm, vis versa for the right side."
+        "This stages algorithm works off of the green face, play around with the piece setup to get an idea of how it plays out!",
     algorithms: ["U' L' U L U F U' F'", "U R U' R' U' F' U F"],
   ),
 
@@ -114,8 +117,8 @@ const List<RubiksCourseStep> rubiksCourseSteps = [
     badge: 'STAGE 7 OF 8',
     title: 'Orient Yellow Corners',
     description:
-        'There is two ways to do this final stage, both same movements, but comes down to preferences. First, Twist each unoriented Yellow corner into place without rotating the whole cube—turn only the Yellow layer to bring the next corner to the front-right. Or second option, flip the entire rubiks cube upside down, and conduct the same four movements from stage 2, ensuring you conduct all 4 movements, and once the corner is correctly aligned, only rotate the bottom layer around while leaving the rest of the cube in position and continuing the algorithm. It is important for both movements that you conduct all 4 movements, and this final movement arranges more pieces than just the corners, conducting all 4 movements ensures correct return of orientation from the other pieces.',
-    algorithms: ["R' D' R D", "*FLIP CUBE* R U R' U'"],
+        'The cube has flipped so Yellow is now on the bottom!. First, Twist each unoriented Yellow corner into place without rotating the whole cube—turn only the Yellow layer to bring the next corner to the front-right. Or second option, flip the entire rubiks cube upside down, and conduct the same four movements from stage 2, ensuring you conduct all 4 movements, and once the corner is correctly aligned, only rotate the bottom layer around while leaving the rest of the cube in position and continuing the algorithm. It is important for both movements that you conduct all 4 movements, and this final movement arranges more pieces than just the corners, conducting all 4 movements ensures correct return of orientation from the other pieces.',
+    algorithms: ["R U R' U'"],
   ),
 
   RubiksCourseStep(

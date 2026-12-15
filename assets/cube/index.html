@@ -69,13 +69,16 @@
 
         const cubies = [];
         const cubieSize = 0.96;
+
+        // Yellow on Top (U, y=+1), White on Bottom (D, y=-1)
+        // Matches all your U/R/L/F/D algorithms directly!
         const COLORS = {
-            R: 0xb90000,
-            L: 0xff5900,
-            U: 0xffffff,
-            D: 0xffd500,
-            F: 0x009b48,
-            B: 0x0045ad,
+            R: 0xb90000, // Red (Right, x = +1)
+            L: 0xff5900, // Orange (Left, x = -1)
+            U: 0xffd500, // Yellow (Up/Top, y = +1)
+            D: 0xffffff, // White (Down/Bottom, y = -1)
+            F: 0x009b48, // Green (Front, z = +1)
+            B: 0x0045ad, // Blue (Back, z = -1)
             core: 0x1a1a1a,
             dimmed: 0x55555e
         };
@@ -113,15 +116,17 @@
             }
         }
 
+        // Grey-out training wheels per stage (White is y = -1, Middle is y = 0, Yellow is y = +1)
         function isCubieRelevantForStage(cubie, stage) {
             const { y } = cubie.userData.home;
             const type = cubie.userData.type;
             if (stage === 0 || stage >= 8) return true;
             if (type === 'center') return true;
-            if (stage === 1) return y === 1 && type === 'edge';
-            if (stage === 2) return y === 1;
-            if (stage === 3) return y >= 0;
-            return true;
+            if (stage === 1) return y === -1 && type === 'edge'; // White Cross edges
+            if (stage === 2) return y === -1; // Full White layer
+            if (stage === 3) return y <= 0;   // White layer + Middle layer edges
+            if (stage === 4 || stage === 5) return y <= 0 || type === 'edge'; // F2L + Yellow Cross edges
+            return true; // Stages 6 & 7: all pieces visible
         }
 
         function applyStageMask(stage) {
@@ -148,16 +153,18 @@
             return Math.abs(cubie.quaternion.w) > 0.99;
         }
 
+        // Stage 4 check: all 4 Yellow edges on Top (y = +1) have their Yellow sticker facing UP (+Y)
         function isYellowCrossOriented() {
-            const yellowEdges = cubies.filter(c => c.userData.home.y === -1 && c.userData.type === 'edge');
+            const yellowEdges = cubies.filter(c => c.userData.home.y === 1 && c.userData.type === 'edge');
             return yellowEdges.every(edge => {
-                const downVec = new THREE.Vector3(0, -1, 0).applyQuaternion(edge.quaternion);
-                return downVec.y < -0.95;
+                const upVec = new THREE.Vector3(0, 1, 0).applyQuaternion(edge.quaternion);
+                return upVec.y > 0.95 && Math.round(edge.position.y) === 1;
             });
         }
 
+        // Stage 6 check: all 4 Yellow corners sit at their home XYZ coordinates (orientation doesn't matter yet)
         function areYellowCornersPositioned() {
-            const yellowCorners = cubies.filter(c => c.userData.home.y === -1 && c.userData.type === 'corner');
+            const yellowCorners = cubies.filter(c => c.userData.home.y === 1 && c.userData.type === 'corner');
             return yellowCorners.every(c =>
                 Math.round(c.position.x) === c.userData.home.x &&
                 Math.round(c.position.y) === c.userData.home.y &&
@@ -165,26 +172,89 @@
             );
         }
 
+        const LOCAL_NORMALS = [
+            new THREE.Vector3(1, 0, 0),
+            new THREE.Vector3(-1, 0, 0),
+            new THREE.Vector3(0, 1, 0),
+            new THREE.Vector3(0, -1, 0),
+            new THREE.Vector3(0, 0, 1),
+            new THREE.Vector3(0, 0, -1),
+        ];
+
+        function getStickerColorFacing(cubie, worldDir) {
+            for (let i = 0; i < 6; i++) {
+                const rotated = LOCAL_NORMALS[i].clone().applyQuaternion(cubie.quaternion);
+                if (rotated.dot(worldDir) > 0.95) {
+                    return cubie.userData.homeColors[i];
+                }
+            }
+            return COLORS.core;
+        }
+
+        //checks if all 6 faces have 9 matching stickers
+        function isWholeCubeSolved() {
+            const faces = [
+                { axis: 'x', coord: 1, dir: new THREE.Vector3(1, 0, 0) },
+                { axis: 'x', coord: -1, dir: new THREE.Vector3(-1, 0, 0) },
+                { axis: 'y', coord: 1, dir: new THREE.Vector3(0, 1, 0) },
+                { axis: 'y', coord: -1, dir: new THREE.Vector3(0, -1, 0) },
+                { axis: 'z', coord: 1, dir: new THREE.Vector3(0, 0, 1) },
+                { axis: 'z', coord: -1, dir: new THREE.Vector3(0, 0, -1) },
+            ];
+
+            return faces.every(({ axis, coord, dir }) => {
+                const faceCubies = cubies.filter(c => Math.round(c.position[axis]) === coord);
+                const center = faceCubies.find(c => c.userData.type === 'center');
+                if (!center) return false;
+                const targetColor = getStickerColorFacing(center, dir);
+                return faceCubies.every(c => getStickerColorFacing(c, dir) === targetColor);
+            });
+        }
+
         function checkStageComplete() {
             if (currentStage === 0) return false;
             let passed = false;
 
             if (currentStage === 1) {
-                passed = cubies.filter(c => c.userData.home.y === 1 && c.userData.type === 'edge').every(isCubieSolved);
+                // White Cross solved on bottom (or top if user built it on top)
+                const whiteEdges = cubies.filter(c => c.userData.home.y === -1 && c.userData.type === 'edge');
+                passed = whiteEdges.every(edge => {
+                    if (Math.round(edge.position.y) !== 1) return false;
+                    // check if white sticker point up
+                    const whiteLocalNormal = new THREE.Vector3(0, -1, 0).applyQuaternion(edge.quaternion);
+                    if (whiteLocalNormal.y < 0.95) return false;
+                    // check if sticker matches side center
+                    const centerBelow = cubies.find(c =>
+                        c.userData.type === 'center' &&
+                        Math.round(c.position.x) === Math.round(edge.position.x) &&
+                        Math.round(c.position.y) === 0 &&
+                        Math.round(c.position.z) === Math.round(edge.position.z)
+                    );
+                    if (!centerBelow) return false;
+                    const edgeSideDir = new THREE.Vector3(edge.userData.home.x, 0, edge.userData.home.z).applyQuaternion(edge.quaternion);
+                    const centerSideDir = new THREE.Vector3(centerBelow.userData.home.x, 0, centerBelow.userData.home.z).applyQuaternion(centerBelow.quaternion);
+                    return edgeSideDir.dot(centerSideDir) > 0.95;
+                });
             } else if (currentStage === 2) {
-                passed = cubies.filter(c => c.userData.home.y === 1).every(isCubieSolved);
+                // Entire White layer solved
+                passed = cubies.filter(c => c.userData.home.y === -1).every(isCubieSolved);
             } else if (currentStage === 3) {
-                passed = cubies.filter(c => c.userData.home.y >= 0).every(isCubieSolved);
+                // First Two Layers (White + Middle edges) solved
+                passed = cubies.filter(c => c.userData.home.y <= 0).every(isCubieSolved);
             } else if (currentStage === 4) {
-                const f2lDone = cubies.filter(c => c.userData.home.y >= 0).every(isCubieSolved);
+                // F2L solved + Yellow Cross oriented on top
+                const f2lDone = cubies.filter(c => c.userData.home.y <= 0).every(isCubieSolved);
                 passed = f2lDone && isYellowCrossOriented();
             } else if (currentStage === 5) {
-                passed = cubies.filter(c => c.userData.home.y >= 0 || c.userData.type === 'edge').every(isCubieSolved);
+                // F2L + all 4 Yellow edges permuted & oriented
+                passed = cubies.filter(c => c.userData.home.y <= 0 || c.userData.type === 'edge').every(isCubieSolved);
             } else if (currentStage === 6) {
-                const edgesDone = cubies.filter(c => c.userData.home.y >= 0 || c.userData.type === 'edge').every(isCubieSolved);
+                // F2L + Yellow edges solved + Yellow corners in right spots
+                const edgesDone = cubies.filter(c => c.userData.home.y <= 0 || c.userData.type === 'edge').every(isCubieSolved);
                 passed = edgesDone && areYellowCornersPositioned();
             } else if (currentStage >= 7) {
-                passed = cubies.every(isCubieSolved);
+                // Full cube solved!
+                passed = isWholeCubeSolved();
             }
 
             if (passed) {
@@ -211,10 +281,22 @@
             applyStageMask(currentStage);
         }
 
+        const MOVE_MAP = {
+            "R": ['x', 1, -1], "R'": ['x', 1, 1], "R2": ['x', 1, 2],
+            "L": ['x', -1, 1], "L'": ['x', -1, -1], "L2": ['x', -1, 2],
+            "U": ['y', 1, -1], "U'": ['y', 1, 1], "U2": ['y', 1, 2],
+            "D": ['y', -1, 1], "D'": ['y', -1, -1], "D2": ['y', -1, 2],
+            "F": ['z', 1, -1], "F'": ['z', 1, 1], "F2": ['z', 1, 2],
+            "B": ['z', -1, 1], "B'": ['z', -1, -1], "B2": ['z', -1, 2],
+            "FLIP": ['x', 'ALL', 2] // Rotates whole cube 180 degrees vertically
+        };
+
         function applyInstantMove(axis, coord, dir) {
             const pivot = new THREE.Group();
             scene.add(pivot);
-            const sliceCubies = cubies.filter(c => Math.round(c.position[axis]) === coord);
+            const sliceCubies = coord === 'ALL'
+                ? [...cubies]
+                : cubies.filter(c => Math.round(c.position[axis]) === coord);
             sliceCubies.forEach(c => pivot.attach(c));
             pivot.rotation[axis] = (Math.PI / 2) * dir;
             pivot.updateMatrixWorld();
@@ -228,34 +310,42 @@
             });
             scene.remove(pivot);
         }
-
+        function applyInstantAlgorithm(algString) {
+            const tokens = algString.trim().split(/\s+/);
+            tokens.forEach(t => {
+                if (MOVE_MAP[t]) {
+                    const [a, c, d] = MOVE_MAP[t];
+                    applyInstantMove(a, c, d);
+                }
+            });
+        }
         window.setStage = function (stageNumber, autoScramble) {
             if (autoScramble === undefined) autoScramble = true;
             currentStage = stageNumber;
             turnCount = 0;
             hasOrbited = false;
             resetCube();
-
-            if (stageNumber >= 3 && stageNumber <= 7) {
-                camera.position.set(5.5, -5.0, 5.5);
-            } else {
-                camera.position.set(5.5, 5.5, 5.5);
-            }
+            // Natural top-front-right view so Yellow (U) is on top and Green (F) is in front
+            camera.position.set(5.5, 5.5, 5.5);
             controls.update();
-
             if (!autoScramble || stageNumber === 0) return;
-
-            const stageScrambles = {
-                1: [['y', 1, 1], ['x', 1, 1], ['z', 1, -1], ['y', 1, -1], ['x', -1, 1]],
-                2: [['x', 1, -1], ['y', -1, -1], ['x', 1, 1], ['z', 1, 1], ['y', -1, 1], ['z', 1, -1]],
-                3: [['y', -1, 1], ['x', 1, -1], ['y', -1, -1], ['x', 1, 1], ['y', -1, -1], ['z', 1, 1], ['y', -1, 1], ['z', 1, -1]],
-                4: [['z', 1, 1], ['x', 1, -1], ['y', -1, -1], ['x', 1, 1], ['y', -1, 1], ['z', 1, -1]],
-                5: [['x', 1, -1], ['y', -1, -1], ['x', 1, 1], ['y', -1, -1], ['x', 1, -1], ['y', -1, 2], ['x', 1, 1]],
-                6: [['y', -1, -1], ['x', 1, -1], ['y', -1, 1], ['x', -1, 1], ['y', -1, -1], ['x', 1, 1], ['y', -1, 1], ['x', -1, -1]],
-                7: [['x', 1, 1], ['y', 1, 1], ['x', 1, -1], ['y', 1, -1], ['x', 1, 1], ['y', 1, 1], ['x', 1, -1], ['y', 1, -1], ['y', -1, 1], ['x', 1, 1], ['y', 1, 1], ['x', 1, -1], ['y', 1, -1], ['x', 1, 1], ['y', 1, 1], ['x', 1, -1], ['y', 1, -1], ['y', -1, -1]],
-                8: null
+            // Exact setups tailored to your algorithms in rubiks_course_data.dart:
+            const stageSetups = {
+                // Stage 1: Flips cube so White is on TOP, then scrambles the 4 White Cross edges
+                1: "FLIP F2 R2 U' L2 D B2 U R2",
+                // Stage 2: Pops ALL 4 White corners into the top layer while keeping the White Cross solved on the bottom
+                2: "R U R' U' R U R' U' U L U L' U L U L' U B U B' U B U B' U F U F' U F U F'",
+                // Stage 3: Pops ALL 4 middle-layer edges into the top layer while keeping the White bottom layer solved
+                3: "U R U' R' U' F' U F U2 U' L' U L U F U' F' U2 U' B' U B U L U' L' U U B U' B' U' R' U R",
+                // Stage 4: Flips ALL 4 top Yellow edges so ONLY the Yellow center dot shows on top (Dot -> Arrow -> Line -> Cross)
+                4: "F U R U' R' F' U2 F U R U' R' F'",
+                // Stage 5: Creates adjacent matching Yellow edges ready for R U U R' U' R U' R'
+                5: "R U R' U R U2 R' U",
+                // Stage 6: Twists 3 corners + cycles them 2 steps away + offsets top layer so user must align & run algorithm twice
+                6: "D' R' D R D' R' D R U D' R' D R D' R' D R U D' R' D R D' R' D R U2 L' U R U' L U R' U' L' U R U' L U R' U' U2",
+                // Stage 7: Twists 3 Yellow corners in place ready for R' D' R D (or Flip + R U R' U')
+                7: "D' R' D R D' R' D R U D' R' D R D' R' D R U D' R' D R D' R' D R U2"
             };
-
             if (stageNumber >= 8) {
                 const axes = ['x', 'y', 'z'];
                 const coords = [-1, 0, 1];
@@ -266,29 +356,50 @@
                     const d = dirs[Math.floor(Math.random() * 2)];
                     applyInstantMove(a, c, d);
                 }
-            } else if (stageScrambles[stageNumber]) {
-                stageScrambles[stageNumber].forEach(([a, c, d]) => applyInstantMove(a, c, d));
+            } else if (stageSetups[stageNumber]) {
+                applyInstantAlgorithm(stageSetups[stageNumber]);
+
+                //starting upside down on stage 2
+                if (stageNumber === 2) {
+                    applyInstantMove('x', 'ALL', 2);
+                    setTimeout(() => {
+                        moveQueue.push(['x', 'ALL', 2]);
+                        processMoveQueue();
+                    }, 350);
+                }
+
+                //starting upside down on stage 7
+                if (stageNumber === 7) {
+                    setTimeout(() => {
+                        moveQueue.push(['x', 'ALL', 2]);
+                        processMoveQueue();
+                    }, 350);
+                }
             }
         };
-
         window.playAlgorithm = function (algString) {
-            const tokens = algString.trim().split(/\s+/);
-            const map = {
-                "R": ['x', 1, -1], "R'": ['x', 1, 1], "R2": ['x', 1, 2],
-                "L": ['x', -1, 1], "L'": ['x', -1, -1], "L2": ['x', -1, 2],
-                "U": ['y', 1, -1], "U'": ['y', 1, 1], "U2": ['y', 1, 2],
-                "D": ['y', -1, 1], "D'": ['y', -1, -1], "D2": ['y', -1, 2],
-                "F": ['z', 1, -1], "F'": ['z', 1, 1], "F2": ['z', 1, 2],
-                "B": ['z', -1, 1], "B'": ['z', -1, -1], "B2": ['z', -1, 2],
-            };
+            const cleaned = algString
+                .replaceAll('*FLIP CUBE*', '')
+                .replaceAll('*flip cube*', '');
+            const tokens = cleaned.trim().split(/\s+/);
             tokens.forEach(t => {
-                if (map[t]) moveQueue.push(map[t]);
+                if (MOVE_MAP[t]) moveQueue.push(MOVE_MAP[t]);
             });
             processMoveQueue();
         };
-
+        
+        window.flipCube = function () {
+            if (isAnimating) return;
+            moveQueue.push(['x', 'ALL', 2]);
+            processMoveQueue();
+        };
+        
         function processMoveQueue() {
-            if (isAnimating || moveQueue.length === 0) return;
+            if (isAnimating) return;
+            if (moveQueue.length === 0) {
+                if (currentStage > 0) checkStageComplete();
+                return;
+            }
             const [axis, coord, dir] = moveQueue.shift();
             rotateSlice(axis, coord, dir, true);
         }
@@ -351,14 +462,23 @@
             const sliceCoord = Math.round(intersectedCubie.position[axis]);
             rotateSlice(axis, sliceCoord, dir, false);
         }
+        let playbackSpeed = 1.0;
+
+        window.setPlaybackSpeed = function (speed) {
+            playbackSpeed = speed || 1.0;
+        };
+
         function rotateSlice(axis, coord, dir, isQueuedMove) {
             isAnimating = true;
             const pivot = new THREE.Group();
             scene.add(pivot);
-            const sliceCubies = cubies.filter(c => Math.round(c.position[axis]) === coord);
+            const sliceCubies = coord === 'ALL'
+                ? [...cubies]
+                : cubies.filter(c => Math.round(c.position[axis]) === coord);
             sliceCubies.forEach(c => pivot.attach(c));
             const targetAngle = (Math.PI / 2) * dir;
-            const duration = 220;
+            const baseDuration = coord === 'ALL' ? 400: 220;
+            const duration = baseDuration / playbackSpeed;
             const startTime = performance.now();
             function animateTurn(now) {
                 const elapsed = now - startTime;
@@ -391,21 +511,20 @@
             requestAnimationFrame(animateTurn);
         }
         function handleResize() {
-            if (window.innerWidth === 0 || window.innerHeight === 0) return;
-            camera.aspect = window.innerWidth / window.innerHeight;
+            const w = window.innerWidth || 360;
+            const h = window.innerHeight || 400;
+            camera.aspect = w / h;
             camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setSize(w, h);
         }
         window.addEventListener('resize', handleResize);
         function animate() {
             requestAnimationFrame(animate);
-            if (renderer.domElement.width === 0 && window.innerWidth > 0) {
-                handleResize();
-            }
             controls.update();
             renderer.render(scene, camera);
         }
         animate();
+
     </script>
 </body>
 

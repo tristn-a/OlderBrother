@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'course_model.dart';
-import 'rubiks_course_page.dart';
+import 'course_overview_page.dart';
 
 enum SortOption {
   highestRated,
@@ -231,23 +231,13 @@ class _CourseCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () {
-        if (course.id == '2') {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (context) => const RubiksCoursePage(),
+              builder: (context) => CourseOverviewPage(course: course),
             ),
           );
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('${course.title} is coming soon!'),
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 2),
-            ),
-          );
-        }
-      },
+        },
       borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.all(14),

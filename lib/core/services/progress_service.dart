@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'course_model.dart';
-import 'daily_drill_page.dart';
+import '../../features/courses/course_model.dart';
+import '../../features/progress/daily_drill_page.dart';
 
 class DailyDrill {
   final String title;
@@ -28,7 +28,7 @@ class ProgressSnapshot {
   final int currentStreak;
   final int freezeShields;
   final bool practicedToday;
-  final List<bool> weekActivity; //index 0 = monday, 6= sunday
+  final List<bool> weekActivity; // index 0 = Monday, 6 = Sunday
   final DailyDrill todaysDrill;
 
   const ProgressSnapshot({
@@ -56,8 +56,9 @@ class ProgressService extends ChangeNotifier {
   static const String _freezeShieldsKey = 'ob_freeze_shields';
   static const String _consecutiveDaysKey = 'ob_consecutive_days';
   static const String _activeDatesKey = 'ob_active_dates';
+  static const String _rubiksProgressKey = 'rubiks_highest_unlocked_step';
 
-    static final List<DailyDrill> _drills = [
+  static final List<DailyDrill> _drills = [
     DailyDrill(
       title: 'Full Cube Speed Check',
       subtitle: 'Solve a freshly scrambled 3x3 cube from memory.',
@@ -82,7 +83,8 @@ class ProgressService extends ChangeNotifier {
     ),
     DailyDrill(
       title: 'Last-Layer Corner Cycle',
-      subtitle: 'Position all 4 Yellow corners without checking the cheat sheet.',
+      subtitle:
+          'Position all 4 Yellow corners without checking the cheat sheet.',
       durationLabel: '2 MIN',
       destinationBuilder: (_) => const DailyDrillPage(
         title: 'Last-Layer Corner Cycle',
@@ -92,7 +94,6 @@ class ProgressService extends ChangeNotifier {
       ),
     ),
   ];
-
 
   String _dateKey(DateTime dt) {
     final y = dt.year.toString().padLeft(4, '0');
@@ -139,97 +140,123 @@ class ProgressService extends ChangeNotifier {
       await prefs.setInt(_freezeShieldsKey, shields);
       await prefs.setInt(_consecutiveDaysKey, consecutive);
     }
+
     await prefs.setStringList(_activeDatesKey, activeDates.toList());
     notifyListeners();
   }
 
-  Future<ProgressSnapshot> loadSnapshot() async {
-    final prefs = await SharedPreferences.getInstance();
-    final now = DateTime.now();
+  ({String title, String nextTitle, double progress, String label})
+  _calculateRank({required int completedCount, required int unlockedStages}) {
+    final int masteryPoints = (completedCount * 10) + unlockedStages;
+
+    if (completedCount >= mockCourses.length) {
+      return (
+        title: 'Cool Older Brother',
+        nextTitle: 'Max Rank Reached',
+        progress: 1.0,
+        label: 'All ${mockCourses.length} skills mastered',
+      );
+    }
+    if (masteryPoints >= 25) {
+      return (
+        title: 'Problem Solver',
+        nextTitle: 'Cool Older Brother',
+        progress: ((masteryPoints - 25) / 35).clamp(0.0, 1.0),
+        label: '${mockCourses.length - completedCount} skills to max rank',
+      );
+    }
+    if (masteryPoints >= 10) {
+      return (
+        title: 'Handy',
+        nextTitle: 'Problem Solver',
+        progress: ((masteryPoints - 10) / 15).clamp(0.0, 1.0),
+        label: '${25 - masteryPoints} pts to Problem Solver',
+      );
+    }
+    if (masteryPoints >= 3) {
+      return (
+        title: 'Rookie',
+        nextTitle: 'Handy',
+        progress: ((masteryPoints - 3) / 7).clamp(0.0, 1.0),
+        label: '${10 - masteryPoints} pts to Handy',
+      );
+    }
+    return (
+      title: 'Little Brother',
+      nextTitle: 'Rookie',
+      progress: (masteryPoints / 3).clamp(0.0, 1.0),
+      label: 'Complete ${3 - masteryPoints} more stages to rank up',
+    );
+  }
+
+  int _evaluateActiveStreak({
+    required String? lastDate,
+    required int savedStreak,
+    required int shields,
+    required DateTime now,
+  }) {
     final todayStr = _dateKey(now);
     final yesterdayStr = _dateKey(now.subtract(const Duration(days: 1)));
     final twoDaysAgoStr = _dateKey(now.subtract(const Duration(days: 2)));
-
-    // 1. Count completed courses & unlocked stages
-    int completedCount = 0;
-    for (final course in mockCourses) {
-      if (course.completedPrefKey != null &&
-          (prefs.getBool(course.completedPrefKey!) ?? false)) {
-        completedCount++;
-      }
-    }
-    final unlockedStages = prefs.getInt('rubiks_highest_unlocked_step') ?? 0;
-
-    // 2. Compute Older Brother Rank
-    final int masteryPoints = (completedCount * 10) + unlockedStages;
-    String rankTitle;
-    String nextRankTitle;
-    double progress;
-    String progressLabel;
-
-    if (completedCount >= mockCourses.length) {
-      rankTitle = 'Cool Older Brother';
-      nextRankTitle = 'Max Rank Reached';
-      progress = 1.0;
-      progressLabel = 'All ${mockCourses.length} skills mastered';
-    } else if (masteryPoints >= 25) {
-      rankTitle = 'Problem Solver';
-      nextRankTitle = 'Cool Older Brother';
-      progress = ((masteryPoints - 25) / 35).clamp(0.0, 1.0);
-      progressLabel = '${mockCourses.length - completedCount} skills to max rank';
-    } else if (masteryPoints >= 10) {
-      rankTitle = 'Handy';
-      nextRankTitle = 'Problem Solver';
-      progress = ((masteryPoints - 10) / 15).clamp(0.0, 1.0);
-      progressLabel = '${25 - masteryPoints} pts to Problem Solver';
-    } else if (masteryPoints >= 3) {
-      rankTitle = 'Rookie';
-      nextRankTitle = 'Handy';
-      progress = ((masteryPoints - 3) / 7).clamp(0.0, 1.0);
-      progressLabel = '${10 - masteryPoints} pts to Handy';
-    } else {
-      rankTitle = 'Little Brother';
-      nextRankTitle = 'Rookie';
-      progress = (masteryPoints / 3).clamp(0.0, 1.0);
-      progressLabel = 'Complete ${3 - masteryPoints} more stages to rank up';
-    }
-
-    // 3. Evaluate forgiving streak status
-    final lastDate = prefs.getString(_lastPracticeDateKey);
-    int streak = prefs.getInt(_streakCountKey) ?? 0;
-    final int shields = prefs.getInt(_freezeShieldsKey) ?? 1;
 
     if (lastDate != null &&
         lastDate != todayStr &&
         lastDate != yesterdayStr &&
         !(lastDate == twoDaysAgoStr && shields > 0)) {
-      streak = 0; // Streak expired if more than 1 missed day (or 0 shields)
+      return 0;
     }
+    return savedStreak;
+  }
 
-    // 4. Build Monday -> Sunday week activity array
-    final activeDates = (prefs.getStringList(_activeDatesKey) ?? []).toSet();
+  List<bool> _buildWeekActivity(Set<String> activeDates, DateTime now) {
     final monday = now.subtract(Duration(days: now.weekday - 1));
-    final weekActivity = List.generate(7, (i) {
+    return List.generate(7, (i) {
       final day = monday.add(Duration(days: i));
       return activeDates.contains(_dateKey(day));
     });
+  }
 
-    // 5. Pick today's rotating 2-minute drill
-    final drillIndex = now.day % _drills.length;
+  Future<ProgressSnapshot> loadSnapshot() async {
+    final prefs = await SharedPreferences.getInstance();
+    final now = DateTime.now();
+
+    final completedCount = mockCourses
+        .where(
+          (course) =>
+              course.completedPrefKey != null &&
+              (prefs.getBool(course.completedPrefKey!) ?? false),
+        )
+        .length;
+    final unlockedStages = prefs.getInt(_rubiksProgressKey) ?? 0;
+
+    final rank = _calculateRank(
+      completedCount: completedCount,
+      unlockedStages: unlockedStages,
+    );
+
+    final lastDate = prefs.getString(_lastPracticeDateKey);
+    final savedStreak = prefs.getInt(_streakCountKey) ?? 0;
+    final shields = prefs.getInt(_freezeShieldsKey) ?? 1;
+    final activeDates = (prefs.getStringList(_activeDatesKey) ?? []).toSet();
 
     return ProgressSnapshot(
-      rankTitle: rankTitle,
-      nextRankTitle: nextRankTitle,
-      rankProgress: progress,
-      rankProgressLabel: progressLabel,
+      rankTitle: rank.title,
+      nextRankTitle: rank.nextTitle,
+      rankProgress: rank.progress,
+      rankProgressLabel: rank.label,
       completedCoursesCount: completedCount,
       totalCoursesCount: mockCourses.length,
       unlockedStagesCount: unlockedStages,
-      currentStreak: streak,
+      currentStreak: _evaluateActiveStreak(
+        lastDate: lastDate,
+        savedStreak: savedStreak,
+        shields: shields,
+        now: now,
+      ),
       freezeShields: shields,
-      practicedToday: lastDate == todayStr,
-      weekActivity: weekActivity,
-      todaysDrill: _drills[drillIndex],
+      practicedToday: lastDate == _dateKey(now),
+      weekActivity: _buildWeekActivity(activeDates, now),
+      todaysDrill: _drills[now.day % _drills.length],
     );
   }
 }

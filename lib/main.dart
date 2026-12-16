@@ -1,8 +1,8 @@
-import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'firebase_options.dart';
-import 'pages/theme_controller.dart';
-import 'pages/splash_screen.dart';
+import 'package:flutter/material.dart';
+import 'core/services/firebase_options.dart';
+import 'core/theme/theme_controller.dart';
+import 'features/splash/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,15 +14,15 @@ void main() async {
 final ThemeData focusLightTheme = ThemeData(
   useMaterial3: true,
   brightness: Brightness.light,
-  scaffoldBackgroundColor: const Color(0xFFF8F9FB), // Glare-free paper-white canvas
+  scaffoldBackgroundColor: const Color(0xFFF8F9FB),
   colorScheme: const ColorScheme.light(
-    primary: Color(0xFF4F46E5), // Deep Focus Indigo
+    primary: Color(0xFF4F46E5),
     onPrimary: Colors.white,
-    surface: Color(0xFFFFFFFF), // Pure White top banner & active cards
-    onSurface: Color(0xFF111827), // High-contrast Deep Ink text
-    surfaceContainerHighest: Color(0xFFFFFFFF), // Clean white containers
-    onSurfaceVariant: Color(0xFF4B5563), // Calm Slate secondary text
-    outlineVariant: Color(0xFFE4E7EC), // Crisp 1px divider & card border
+    surface: Color(0xFFFFFFFF),
+    onSurface: Color(0xFF111827),
+    surfaceContainerHighest: Color(0xFFFFFFFF),
+    onSurfaceVariant: Color(0xFF4B5563),
+    outlineVariant: Color(0xFFE4E7EC),
   ),
   appBarTheme: const AppBarTheme(
     backgroundColor: Color(0xFFFFFFFF),
@@ -31,7 +31,6 @@ final ThemeData focusLightTheme = ThemeData(
     scrolledUnderElevation: 0,
   ),
 );
-
 
 class NavigationBarApp extends StatelessWidget {
   const NavigationBarApp({super.key});
@@ -45,21 +44,14 @@ class NavigationBarApp extends StatelessWidget {
           debugShowCheckedModeBanner: false,
           title: 'Older Brother',
           themeMode: currentMode,
-          theme: ThemeData(
-            brightness: Brightness.light,
-            colorScheme: ColorScheme.fromSeed(
-              seedColor: const Color(0xFF6B63FF),
-              brightness: Brightness.light,
-            ),
-            useMaterial3: true,
-          ),
+          theme: focusLightTheme,
           darkTheme: ThemeData(
+            useMaterial3: true,
             brightness: Brightness.dark,
             colorScheme: ColorScheme.fromSeed(
               seedColor: const Color(0xFF6B63FF),
               brightness: Brightness.dark,
             ),
-            useMaterial3: true,
           ),
           home: const SplashScreen(),
         );

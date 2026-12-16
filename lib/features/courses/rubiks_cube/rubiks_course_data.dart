@@ -13,14 +13,14 @@ class RubiksCourseStep {
   final String description;
   final List<String> algorithms; //tappable demos showing moves (R, U R', etc)
 
-const RubiksCourseStep({
-  required this.jsStageId,
-  required this.type,
-  required this.badge,
-  required this.title,
-  required this.description,
-  this.algorithms = const [],
-});
+  const RubiksCourseStep({
+    required this.jsStageId,
+    required this.type,
+    required this.badge,
+    required this.title,
+    required this.description,
+    this.algorithms = const [],
+  });
 }
 
 // Intro tutuorial steps
@@ -30,7 +30,8 @@ const List<RubiksCourseStep> rubiksCourseSteps = [
     type: CourseStepType.orbitTutorial,
     badge: 'TUTORIAL 1 OF 3',
     title: 'Look Around the Cube',
-    description: 'Touch and drag anywhere on the empty background to rotate your camera view around the Rubiks Cube',
+    description:
+        'Touch and drag anywhere on the empty background to rotate your camera view around the Rubiks Cube',
   ),
 
   RubiksCourseStep(
@@ -38,7 +39,8 @@ const List<RubiksCourseStep> rubiksCourseSteps = [
     type: CourseStepType.turnTutorial,
     badge: 'TUTORIAL 2 OF 3',
     title: 'Twist a Layer',
-    description: 'Touch directly on any colored sticker and swipe in the direction you want to move it. Make 3 turns to continue',
+    description:
+        'Touch directly on any colored sticker and swipe in the direction you want to move it. Make 3 turns to continue',
   ),
 
   RubiksCourseStep(
@@ -46,7 +48,8 @@ const List<RubiksCourseStep> rubiksCourseSteps = [
     type: CourseStepType.demoTutorial,
     badge: 'TUTORIAL 3 OF 3',
     title: 'Reading Cube Notations',
-    description: "Letters tell you which face to turn clockwise (L = Left, R = Right, U = Up, F = Front). An apostrohpe (R/') means counter-clockwise. Tap a move below to watch it!",
+    description:
+        "Letters tell you which face to turn clockwise (L = Left, R = Right, U = Up, F = Front). An apostrohpe (R/') means counter-clockwise. Tap a move below to watch it!",
     algorithms: ["L", "L'", "R", "R'", "U", "U'", "F", "F'"],
   ),
 
@@ -56,7 +59,8 @@ const List<RubiksCourseStep> rubiksCourseSteps = [
     type: CourseStepType.solvingStage,
     badge: 'Stage 1 of 8',
     title: 'The White Cross',
-    description: "Irrelevant pieces are greyed out so you can focus. Move all 4 White edge pieces to the top around the White center, matching their side colors to the side centers.",
+    description:
+        "Irrelevant pieces are greyed out so you can focus. Move all 4 White edge pieces to the top around the White center, matching their side colors to the side centers.",
   ),
 
   RubiksCourseStep(
@@ -64,7 +68,8 @@ const List<RubiksCourseStep> rubiksCourseSteps = [
     type: CourseStepType.solvingStage,
     badge: 'Stage 2 of 8',
     title: 'The White Corners',
-    description: "Complete the entire White layer. Flip the cube so white is on the bottom. Place a White corner on top of its target slot, have the cube oriented so the piece you want (on the top layer), is above the slot you want it (the bottom layer) and it is on the right size of the face orientating towards you and repeat the right-hand algorithm until it locks into place. This algorithm not only put it into place, but also continuely rotates it, so if it is in place, but orientated wrong, you can keep doing the same algorithm",
+    description:
+        "Complete the entire White layer. Flip the cube so white is on the bottom. Place a White corner on top of its target slot, have the cube oriented so the piece you want (on the top layer), is above the slot you want it (the bottom layer) and it is on the right size of the face orientating towards you and repeat the right-hand algorithm until it locks into place. This algorithm not only put it into place, but also continuely rotates it, so if it is in place, but orientated wrong, you can keep doing the same algorithm",
     algorithms: ["R U R' U'"],
   ),
 
@@ -75,7 +80,7 @@ const List<RubiksCourseStep> rubiksCourseSteps = [
     title: 'Middle Layer Edges',
     description:
         "With the White layer solved, insert the 4 middle-layer edge pieces using either the Left or Right insertion algorithm."
-        "Place the desired piece at the top of the face where the color matches." 
+        "Place the desired piece at the top of the face where the color matches."
         "If the pieces other connecting color is on the left of your front facing color, you will use the left insertion algorithm, vis versa for the right side."
         "This stages algorithm works off of the green face, play around with the piece setup to get an idea of how it plays out!",
     algorithms: ["U' L' U L U F U' F'", "U R U' R' U' F' U F"],

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'rubiks_course_page.dart';
+import 'rubiks_cube/rubiks_course_page.dart';
 
 enum Difficulty { beginner, intermediate, advanced }
 
@@ -54,30 +54,25 @@ class Course {
 
   bool get isAvailable => destinationBuilder != null;
 
-  String get difficultyLabel {
-    switch (difficulty) {
-      case Difficulty.beginner:
-        return 'Beginner';
-      case Difficulty.intermediate:
-        return 'Intermediate';
-      case Difficulty.advanced:
-        return 'Advanced';
-    }
-  }
+  String get difficultyLabel => switch (difficulty) {
+    Difficulty.beginner => 'Beginner',
+    Difficulty.intermediate => 'Intermediate',
+    Difficulty.advanced => 'Advanced',
+  };
 }
 
-//This is mock data to use until something is setup.
-
+// Mock catalog used until courses are fetched remotely.
 final List<Course> mockCourses = [
   Course(
     id: '1',
     title: 'Car Maintenance Basics',
     category: 'Life Skills',
-    description: "",
+    description:
+        'Learn essential roadside and under-the-hood checks every driver should know, from jump-starting a dead battery to changing a flat tyre safely.',
     whatYouWillLearn: [
-      "How to safely jump-start a dead battery",
-      "Checking engine oil, coolant, and tyre pressure",
-      "Step by step flat tyre replacement",
+      'How to safely jump-start a dead battery',
+      'Checking engine oil, coolant, and tyre pressure',
+      'Step by step flat tyre replacement',
     ],
     rating: 4.9,
     reviewCount: 142,
@@ -86,7 +81,7 @@ final List<Course> mockCourses = [
     accentColor: Colors.blue,
     icon: Icons.directions_car_rounded,
   ),
-    Course(
+  Course(
     id: '2',
     title: 'Solving a Rubix Cube',
     category: 'Puzzles',
@@ -106,7 +101,6 @@ final List<Course> mockCourses = [
     icon: Icons.view_in_ar_rounded,
     destinationBuilder: (context) => const RubiksCoursePage(),
     completedPrefKey: 'rubiks_course_completed',
-
   ),
   Course(
     id: '3',

@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'progress_service.dart';
+import '../../core/services/progress_service.dart';
 
 class DailyDrillPage extends StatefulWidget {
   final String title;
@@ -162,10 +162,7 @@ class _DailyDrillPageState extends State<DailyDrillPage> {
       body: Column(
         children: [
           // TOP HALF: Isolated 3D Cube
-          Expanded(
-            flex: 5,
-            child: WebViewWidget(controller: _controller),
-          ),
+          Expanded(flex: 5, child: WebViewWidget(controller: _controller)),
 
           // BOTTOM HALF: Focused Drill Card
           Expanded(

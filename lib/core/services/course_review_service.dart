@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'course_model.dart';
 import 'package:flutter/material.dart';
+import '../../features/courses/course_model.dart';
 
 class FirestoreCourseReview {
   final String id;
@@ -23,7 +23,7 @@ class FirestoreCourseReview {
   });
 
   factory FirestoreCourseReview.fromDoc(DocumentSnapshot doc) {
-    final data = doc.data() as Map<String, dynamic>;
+    final data = doc.data() as Map<String, dynamic>? ?? {};
     final timestamp = data['createdAt'] as Timestamp?;
     return FirestoreCourseReview(
       id: doc.id,
@@ -61,27 +61,27 @@ class CourseReviewService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
+  CollectionReference<Map<String, dynamic>> _reviewsCollection(
+    String courseId,
+  ) {
+    return _db.collection('courses').doc(courseId).collection('reviews');
+  }
+
+  Query<Map<String, dynamic>> _orderedReviewsQuery(String courseId) {
+    return _reviewsCollection(courseId).orderBy('createdAt', descending: true);
+  }
+
   Stream<List<FirestoreCourseReview>> streamLatestReviews(String courseId) {
-    return _db
-    .collection('courses')
-    .doc(courseId)
-    .collection('reviews')
-    .orderBy('createdAt', descending: true)
-    .limit(3)
-    .snapshots()
-    .map((snap) =>
-      snap.docs.map((doc) => FirestoreCourseReview.fromDoc(doc)).toList());
+    return _orderedReviewsQuery(courseId)
+        .limit(3)
+        .snapshots()
+        .map((snap) => snap.docs.map(FirestoreCourseReview.fromDoc).toList());
   }
 
   Stream<List<FirestoreCourseReview>> streamAllReviews(String courseId) {
-    return _db
-      .collection('courses')
-      .doc(courseId)
-      .collection('reviews')
-      .orderBy('createdAt', descending: true)
-      .snapshots()
-      .map((snap) =>
-        snap.docs.map((doc) => FirestoreCourseReview.fromDoc(doc)).toList());
+    return _orderedReviewsQuery(courseId).snapshots().map(
+      (snap) => snap.docs.map(FirestoreCourseReview.fromDoc).toList(),
+    );
   }
 
   Future<void> submitReview({
@@ -90,27 +90,25 @@ class CourseReviewService {
     required String comment,
   }) async {
     final user = _auth.currentUser;
-    if (user == null) throw Exception('You must be logged in to leave a review.');
+    if (user == null) {
+      throw Exception('You must be logged in to leave a review.');
+    }
 
     String displayName = user.displayName ?? 'Learner';
     final userDoc = await _db.collection('users').doc(user.uid).get();
-    if (userDoc.exists && userDoc.data()?['username'] != null) {
-      displayName = userDoc.data()!['username'];
+    final savedUsername = userDoc.data()?['username'];
+    if (userDoc.exists && savedUsername != null) {
+      displayName = savedUsername;
     }
 
-    await _db
-      .collection('courses')
-      .doc(courseId)
-      .collection('reviews')
-      .doc(user.uid)
-      .set({
-        'userId': user.uid,
-        'reviewerName': displayName,
-        'rating': rating,
-        'comment': comment.trim(),
-        'verifiedCompletion': true,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+    await _reviewsCollection(courseId).doc(user.uid).set({
+      'userId': user.uid,
+      'reviewerName': displayName,
+      'rating': rating,
+      'comment': comment.trim(),
+      'verifiedCompletion': true,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
   }
 }
 
@@ -234,5 +232,6 @@ Future<bool> showCourseReviewSheet(
     },
   );
 
+  commentController.dispose();
   return submitted;
 }

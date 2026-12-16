@@ -1,9 +1,10 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'coming_soon_view.dart';
-import 'settings_sheet.dart';
-import 'home_view.dart';
-import 'account_view.dart';
-import 'progress_view.dart';
+import 'features/auth/account_view.dart';
+import 'features/auth/settings_sheet.dart';
+import 'features/courses/home_view.dart';
+import 'features/progress/progress_view.dart';
+import 'shared/pages/coming_soon_view.dart';
 
 class NavigationExample extends StatefulWidget {
   const NavigationExample({super.key});
@@ -13,19 +14,18 @@ class NavigationExample extends StatefulWidget {
 }
 
 class _NavigationExampleState extends State<NavigationExample> {
-  int currentPageIndex = 0;
+  int _currentPageIndex = 0;
 
-//Track auth state here, swap with firebase/supabase stream when can)
-  bool isLoggedIn = false;
-
-  final List<Widget> _pages = [
-    const HomeView(), // Index 0
-    const ComingSoonView(
+  static const List<Widget> _pages = [
+    HomeView(),
+    ComingSoonView(
       title: 'Completed Courses',
-      subtitle: 'Unsure what to fill this page with, dont really need a completed courses page as it displays on the home page. Filler for now',
-      icon: Icons.emoji_events_rounded), // Index 1, replace with same code as Home Page to get rid of coming soon
-    const ProgressView(), // Index 2
-    const AccountView(), // Index 3
+      subtitle:
+          'Unsure what to fill this page with, dont really need a completed courses page as it displays on the home page. Filler for now',
+      icon: Icons.emoji_events_rounded,
+    ),
+    ProgressView(),
+    AccountView(),
   ];
 
   Widget _buildActiveIcon(IconData icon, ColorScheme colorScheme) {
@@ -42,14 +42,23 @@ class _NavigationExampleState extends State<NavigationExample> {
           ),
         ],
       ),
-      child: Icon(
-        icon,
-        color: colorScheme.onPrimary,
-      ),
+      child: Icon(icon, color: colorScheme.onPrimary),
     );
   }
 
-  //Top Banner
+  NavigationDestination _buildDestination({
+    required IconData activeIcon,
+    required IconData inactiveIcon,
+    required String label,
+    required ColorScheme colorScheme,
+  }) {
+    return NavigationDestination(
+      selectedIcon: _buildActiveIcon(activeIcon, colorScheme),
+      icon: Icon(inactiveIcon),
+      label: label,
+    );
+  }
+
   PreferredSizeWidget _buildTopBanner(ColorScheme colorScheme) {
     return PreferredSize(
       preferredSize: const Size.fromHeight(64),
@@ -57,22 +66,21 @@ class _NavigationExampleState extends State<NavigationExample> {
         decoration: BoxDecoration(
           color: colorScheme.surface,
           border: Border(
-            bottom: BorderSide(
-              color: colorScheme.outlineVariant,
-              width: 1,
-            ),
+            bottom: BorderSide(color: colorScheme.outlineVariant, width: 1),
           ),
         ),
         child: SafeArea(
           bottom: false,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 10.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24.0,
+              vertical: 10.0,
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                //App Title here, replace with image here if needed
                 Text(
-                  "Older Brother",
+                  'Older Brother',
                   style: TextStyle(
                     fontSize: 22,
                     fontWeight: FontWeight.w800,
@@ -80,16 +88,16 @@ class _NavigationExampleState extends State<NavigationExample> {
                     color: colorScheme.onSurface,
                   ),
                 ),
-
-                //Settings Icon in account tab
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 100),
                   transitionBuilder: (child, animation) =>
                       ScaleTransition(scale: animation, child: child),
-                  child: currentPageIndex == 3
+                  child: _currentPageIndex == 3
                       ? IconButton(
                           key: const ValueKey('settings_btn'),
                           onPressed: () {
+                            final isLoggedIn =
+                                FirebaseAuth.instance.currentUser != null;
                             SettingsBottomSheet.show(
                               context,
                               isLoggedIn: isLoggedIn,
@@ -123,10 +131,7 @@ class _NavigationExampleState extends State<NavigationExample> {
     return Scaffold(
       extendBody: true,
       appBar: _buildTopBanner(colorScheme),
-      body: IndexedStack(
-        index: currentPageIndex,
-        children: _pages,
-      ),
+      body: IndexedStack(index: _currentPageIndex, children: _pages),
       bottomNavigationBar: SafeArea(
         child: Container(
           height: 68,
@@ -149,32 +154,34 @@ class _NavigationExampleState extends State<NavigationExample> {
               elevation: 0,
               indicatorColor: Colors.transparent,
               labelBehavior: NavigationDestinationLabelBehavior.alwaysHide,
-              selectedIndex: currentPageIndex,
-              onDestinationSelected: (int index) {
-                setState(() {
-                  currentPageIndex = index;
-                });
+              selectedIndex: _currentPageIndex,
+              onDestinationSelected: (index) {
+                setState(() => _currentPageIndex = index);
               },
-              destinations: <Widget>[
-                NavigationDestination(
-                  selectedIcon: _buildActiveIcon(Icons.home, colorScheme),
-                  icon: const Icon(Icons.home_outlined),
+              destinations: [
+                _buildDestination(
+                  activeIcon: Icons.home,
+                  inactiveIcon: Icons.home_outlined,
                   label: 'Home',
+                  colorScheme: colorScheme,
                 ),
-                NavigationDestination(
-                  selectedIcon: _buildActiveIcon(Icons.emoji_events, colorScheme),
-                  icon: const Icon(Icons.emoji_events_outlined),
+                _buildDestination(
+                  activeIcon: Icons.emoji_events,
+                  inactiveIcon: Icons.emoji_events_outlined,
                   label: 'Completed Courses',
+                  colorScheme: colorScheme,
                 ),
-                NavigationDestination(
-                  selectedIcon: _buildActiveIcon(Icons.bar_chart, colorScheme),
-                  icon: const Icon(Icons.bar_chart_outlined),
+                _buildDestination(
+                  activeIcon: Icons.bar_chart,
+                  inactiveIcon: Icons.bar_chart_outlined,
                   label: 'Statistics',
+                  colorScheme: colorScheme,
                 ),
-                NavigationDestination(
-                  selectedIcon: _buildActiveIcon(Icons.account_circle, colorScheme),
-                  icon: const Icon(Icons.account_circle_outlined),
+                _buildDestination(
+                  activeIcon: Icons.account_circle,
+                  inactiveIcon: Icons.account_circle_outlined,
                   label: 'Account',
+                  colorScheme: colorScheme,
                 ),
               ],
             ),

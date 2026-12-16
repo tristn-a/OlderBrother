@@ -8,7 +8,8 @@ class ComingSoonView extends StatelessWidget {
   const ComingSoonView({
     super.key,
     required this.title,
-    this.subtitle = 'We are currently working on this feature. Check back later for updates!',
+    this.subtitle =
+        'We are currently working on this feature. Check back later for updates!',
     this.icon = Icons.construction_rounded,
   });
 
@@ -20,26 +21,22 @@ class ComingSoonView extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              icon,
-              size: 80,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+            Icon(icon, size: 80, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: 20),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: Colors.grey[600],
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodyLarge?.copyWith(color: Colors.grey[600]),
             ),
           ],
         ),

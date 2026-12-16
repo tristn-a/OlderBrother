@@ -3,6 +3,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 import 'rubiks_course_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'course_review_service.dart';
+import 'progress_service.dart';
 
 class RubiksCoursePage extends StatefulWidget {
   const RubiksCoursePage({super.key});
@@ -18,6 +19,8 @@ class _RubiksCoursePageState extends State<RubiksCoursePage> {
   late final WebViewController _controller;
   bool _isWebViewReady = false;
 
+  bool _isTransitioning = false;
+
   int _currentStepIndex = 0;
   bool _isStepCompleted = false;
   int _turnsInCurrentStep = 0;
@@ -25,6 +28,7 @@ class _RubiksCoursePageState extends State<RubiksCoursePage> {
   RubiksCourseStep get _currentStep => rubiksCourseSteps[_currentStepIndex];
 
   int _highestUnlockedStep = 0;
+  bool _isCourseCompleted = false;
 
   final List<double> _speedOptions = [1.0, 0.5, 0.25];
   int _speedIndex = 0;
@@ -101,7 +105,7 @@ class _RubiksCoursePageState extends State<RubiksCoursePage> {
                     child: ListView.separated(
                       controller: scrollController,
                       itemCount: algorithmStages.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (_, index) {
                         final step = algorithmStages[index];
                         return Container(
@@ -191,14 +195,17 @@ class _RubiksCoursePageState extends State<RubiksCoursePage> {
   Future<void> _loadSavedProgress() async {
     final prefs = await SharedPreferences.getInstance();
     final savedStep = prefs.getInt(_progressKey) ?? 0;
+    final isCompleted = prefs.getBool(_completedKey) ?? false;
     final clampedStep = savedStep.clamp(0, rubiksCourseSteps.length - 1);
 
     if (!mounted) return;
     setState(() {
       _highestUnlockedStep = clampedStep;
+      _isCourseCompleted = isCompleted;
       _currentStepIndex = clampedStep;
       _isStepCompleted =
-          rubiksCourseSteps[clampedStep].type == CourseStepType.demoTutorial;
+          rubiksCourseSteps[clampedStep].type == CourseStepType.demoTutorial || 
+          clampedStep < _highestUnlockedStep || _isCourseCompleted;
     });
 
     if (_isWebViewReady) {
@@ -211,6 +218,7 @@ class _RubiksCoursePageState extends State<RubiksCoursePage> {
     _highestUnlockedStep = stepIndex;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_progressKey, stepIndex);
+    await ProgressService.instance.recordPracticeActivity();
   }
 
   void _handleCubeEvent(String event) {
@@ -237,10 +245,13 @@ class _RubiksCoursePageState extends State<RubiksCoursePage> {
   }
 
   void _loadStepIntoCube(int index) {
+    if (_isTransitioning) return;
+
     final step = rubiksCourseSteps[index];
-    final alreadyCompleted = index < _highestUnlockedStep;
+    final alreadyCompleted = index < _highestUnlockedStep || _isCourseCompleted;
 
     setState(() {
+      _isTransitioning = true;
       _currentStepIndex = index;
       _turnsInCurrentStep = 0;
       // Demo tutorial unlocks immediately so user can advance whenever ready
@@ -251,11 +262,17 @@ class _RubiksCoursePageState extends State<RubiksCoursePage> {
     if (_isWebViewReady) {
       _controller.runJavaScript('window.setStage(${step.jsStageId}, true);');
     }
+
+    Future.delayed(const Duration(milliseconds: 350), () {
+      if (mounted) {
+        setState(() => _isTransitioning = false);
+      }
+    });
   }
 
   void _resetCurrentStage() {
     if (!_isWebViewReady) return;
-    final alreadyCompleted = _currentStepIndex < _highestUnlockedStep;
+    final alreadyCompleted = _currentStepIndex < _highestUnlockedStep || _isCourseCompleted;
 
     setState(() {
       _turnsInCurrentStep = 0;
@@ -280,8 +297,17 @@ class _RubiksCoursePageState extends State<RubiksCoursePage> {
       await _saveUnlockedStep(nextIndex);
       _loadStepIntoCube(nextIndex);
     } else {
+      await ProgressService.instance.recordPracticeActivity();
+      if (_isCourseCompleted) {
+        Navigator.pop(context, true);
+        return;
+      }
+
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool(_completedKey, true);
+      if (mounted) {
+        setState(() => _isCourseCompleted = true);
+      }
 
       if (!mounted) return;
       showDialog(
@@ -290,7 +316,7 @@ class _RubiksCoursePageState extends State<RubiksCoursePage> {
         builder: (ctx) => AlertDialog(
           title: const Text('Course Complete! 🎉'),
           content: const Text(
-            "You solved all 8 stages of the Rubik's Cube! Ready to tackle another skill?",
+            "You solved all 8 stages of the Rubik's Cube! Would you like to leave a review?",
           ),
           actions: [
             TextButton(
@@ -537,55 +563,103 @@ class _RubiksCoursePageState extends State<RubiksCoursePage> {
                       ),
                     ),
                     if (_currentStep.jsStageId == 8) ...[
-                      const SizedBox(height: 12),
-                      // Bottom Navigation Row (Previous + Locked/Unlocked Next)
-                      Row(
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          if (_currentStepIndex > 0) ...[
-                            IconButton.outlined(
-                              onPressed: () =>
-                                  _loadStepIntoCube(_currentStepIndex - 1),
-                              icon: const Icon(Icons.arrow_back_rounded),
-                              tooltip: 'Previous Step',
+                          ActionChip(
+                            avatar: const Icon(
+                              Icons.swap_vert_rounded,
+                              size: 18,
+                              color: Color(0xFF6B63FF),
                             ),
-                            const SizedBox(width: 12),
-                          ],
-                          Expanded(
-                            child: SizedBox(
-                              height: 50,
-                              child: FilledButton.icon(
-                                onPressed: _isStepCompleted
-                                    ? _goToNextStep
-                                    : null,
-                                style: FilledButton.styleFrom(
-                                  backgroundColor: const Color(0xFF6B63FF),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                ),
-                                icon: Icon(
-                                  _isStepCompleted
-                                      ? Icons.arrow_forward_rounded
-                                      : Icons.lock_outline_rounded,
-                                ),
-                                label: Text(
-                                  _isStepCompleted
-                                      ? (_currentStepIndex ==
-                                                rubiksCourseSteps.length - 1
-                                            ? 'Finish Course'
-                                            : 'Next Stage')
-                                      : 'Complete Stage to Unlock',
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
+                            label: const Text(
+                              'Flip Cube',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            onPressed: _flipCube,
+                          ),
+                          ActionChip(
+                            avatar: const Icon(
+                              Icons.menu_book_rounded,
+                              size: 18,
+                              color: Color(0xFF6B63FF),
+                            ),
+                            label: const Text(
+                              'Algorithms',
+                              style: TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            onPressed: _showAlgorithmCheatSheet,
+                          ),
+                          ActionChip(
+                            avatar: const Icon(
+                              Icons.speed_rounded,
+                              size: 16,
+                              color: Color(0xFF6B63FF),
+                            ),
+                            label: Text(
+                              '${_currentSpeed}x',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
+                            tooltip: 'Change animation speed',
+                            onPressed: _cyclePlaybackSpeed,
                           ),
                         ],
                       ),
                     ],
+                    // Bottom Navigation Row (Previous + Locked/Unlocked Next)
+                    Row(
+                      children: [
+                        if (_currentStepIndex > 0) ...[
+                          IconButton.outlined(
+                            onPressed: _isTransitioning
+                              ? null
+                              : () => _loadStepIntoCube(_currentStepIndex - 1),
+                            icon: const Icon(Icons.arrow_back_rounded),
+                            tooltip: 'Previous Step',
+                          ),
+                          const SizedBox(width: 12),
+                        ],
+                        Expanded(
+                          child: SizedBox(
+                            height: 50,
+                            child: FilledButton.icon(
+                              onPressed: (_isStepCompleted && !_isTransitioning)
+                                  ? _goToNextStep
+                                  : null,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: const Color(0xFF6B63FF),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                              icon: Icon(
+                                _isStepCompleted
+                                    ? Icons.arrow_forward_rounded
+                                    : Icons.lock_outline_rounded,
+                              ),
+                              label: Text(
+                                _isStepCompleted
+                                    ? (_currentStepIndex ==
+                                              rubiksCourseSteps.length - 1
+                                          ? 'Finish Course'
+                                          : 'Next Stage')
+                                    : 'Complete Stage to Unlock',
+                                style: const TextStyle(
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ],
                 ),
               ),

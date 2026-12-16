@@ -3,6 +3,7 @@ import 'coming_soon_view.dart';
 import 'settings_sheet.dart';
 import 'home_view.dart';
 import 'account_view.dart';
+import 'progress_view.dart';
 
 class NavigationExample extends StatefulWidget {
   const NavigationExample({super.key});
@@ -21,14 +22,9 @@ class _NavigationExampleState extends State<NavigationExample> {
     const HomeView(), // Index 0
     const ComingSoonView(
       title: 'Completed Courses',
-      subtitle: 'Track your finished lessons here soon!',
-      icon: Icons.emoji_events_rounded,
-    ), // Index 1, replace with same code as Home Page to get rid of coming soon
-    const ComingSoonView(
-      title: 'Leaderboards',
-      subtitle: 'Unsure what to put here, dont want to do leaderboards, want to keep it offline. still need to gameify though, but streaks can go on profile. idk, filler for now',
-      icon: Icons.bar_chart_rounded,
-    ),  // Index 2
+      subtitle: 'Unsure what to fill this page with, dont really need a completed courses page as it displays on the home page. Filler for now',
+      icon: Icons.emoji_events_rounded), // Index 1, replace with same code as Home Page to get rid of coming soon
+    const ProgressView(), // Index 2
     const AccountView(), // Index 3
   ];
 

@@ -33,6 +33,7 @@ class Course {
   final IconData icon;
   final List<CourseReview> reviews;
   final WidgetBuilder? destinationBuilder;
+  final String? completedPrefKey;
 
   const Course({
     required this.id,
@@ -48,6 +49,7 @@ class Course {
     required this.icon,
     this.reviews = const [],
     this.destinationBuilder,
+    this.completedPrefKey,
   });
 
   bool get isAvailable => destinationBuilder != null;
@@ -83,26 +85,18 @@ final List<Course> mockCourses = [
     difficulty: Difficulty.beginner,
     accentColor: Colors.blue,
     icon: Icons.directions_car_rounded,
-    reviews: const [
-      CourseReview(
-        reviewerName: 'placeholder',
-        rating: 5.0,
-        comment: 'great course',
-        timeAgo: '2 weeks ago',
-      ),
-      CourseReview(reviewerName: 'placeholder', rating: 5.0, comment: 'bestest course ever', timeAgo: '21 seconds ago'),
-    ],
   ),
     Course(
     id: '2',
     title: 'Solving a Rubix Cube',
     category: 'Puzzles',
     description:
-        'Master the classic 3x3 cube from scratch using an interactive 3D cube and an easy-to-follow 8-stage layer-by-layer method—no memorising dozens of algorithms required.',
+        'Master the classic 3x3 cube from scratch using an interactive 3D cube and an easy to follow 8 stage layer by layer method, no memorising dozens of algorithms required.',
     whatYouWillLearn: [
-      'Understanding cube notation and piece movement',
-      'Building the White Cross and First Two Layers',
-      'Orienting and permuting the final yellow layer',
+      'Understanding cube notations',
+      'Basic cube piece movements',
+      'Different basic algorithms',
+      'Solving the Rubiks cube broken down by stages',
     ],
     rating: 5.0,
     reviewCount: 318,
@@ -111,26 +105,8 @@ final List<Course> mockCourses = [
     accentColor: Colors.green,
     icon: Icons.view_in_ar_rounded,
     destinationBuilder: (context) => const RubiksCoursePage(),
-    reviews: const [
-      CourseReview(
-        reviewerName: 'Jordan K.',
-        rating: 5.0,
-        comment: 'Solved my first cube in under an hour! The interactive stages make it click immediately.',
-        timeAgo: '3 days ago',
-      ),
-      CourseReview(
-        reviewerName: 'Samira P.',
-        rating: 5.0,
-        comment: 'Best explanation of the final layer algorithms I have ever seen.',
-        timeAgo: '5 days ago',
-      ),
-      CourseReview(
-        reviewerName: 'Noah W.',
-        rating: 5.0,
-        comment: 'The 3D cube preview helped me see where pieces go without getting lost.',
-        timeAgo: '2 weeks ago',
-      ),
-    ],
+    completedPrefKey: 'rubiks_course_completed',
+
   ),
   Course(
     id: '3',
@@ -149,14 +125,6 @@ final List<Course> mockCourses = [
     difficulty: Difficulty.advanced,
     accentColor: Colors.purple,
     icon: Icons.trending_up_rounded,
-    reviews: const [
-      CourseReview(
-        reviewerName: 'Alex D.',
-        rating: 4.8,
-        comment: 'The blocking drill fixed my low height right away.',
-        timeAgo: '4 days ago',
-      ),
-    ],
   ),
   Course(
     id: '4',
@@ -175,14 +143,6 @@ final List<Course> mockCourses = [
     difficulty: Difficulty.advanced,
     accentColor: Colors.orange,
     icon: Icons.fitness_center_rounded,
-    reviews: const [
-      CourseReview(
-        reviewerName: 'Chris M.',
-        rating: 4.5,
-        comment: 'Great breakdown on how not to undercut your jump.',
-        timeAgo: '1 week ago',
-      ),
-    ],
   ),
   Course(
     id: '5',
@@ -201,14 +161,6 @@ final List<Course> mockCourses = [
     difficulty: Difficulty.beginner,
     accentColor: Colors.teal,
     icon: Icons.pie_chart_rounded,
-    reviews: const [
-      CourseReview(
-        reviewerName: 'Elena G.',
-        rating: 4.4,
-        comment: 'Practical and easy to set up in a single afternoon.',
-        timeAgo: '6 days ago',
-      ),
-    ],
   ),
   Course(
     id: '6',
@@ -227,13 +179,5 @@ final List<Course> mockCourses = [
     difficulty: Difficulty.advanced,
     accentColor: Colors.indigo,
     icon: Icons.show_chart_rounded,
-    reviews: const [
-      CourseReview(
-        reviewerName: 'David H.',
-        rating: 5.0,
-        comment: 'Explains compound interest and fees better than most finance books.',
-        timeAgo: '3 days ago',
-      ),
-    ],
   ),
 ];

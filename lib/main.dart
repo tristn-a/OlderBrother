@@ -11,6 +11,28 @@ void main() async {
   runApp(const NavigationBarApp());
 }
 
+final ThemeData focusLightTheme = ThemeData(
+  useMaterial3: true,
+  brightness: Brightness.light,
+  scaffoldBackgroundColor: const Color(0xFFF8F9FB), // Glare-free paper-white canvas
+  colorScheme: const ColorScheme.light(
+    primary: Color(0xFF4F46E5), // Deep Focus Indigo
+    onPrimary: Colors.white,
+    surface: Color(0xFFFFFFFF), // Pure White top banner & active cards
+    onSurface: Color(0xFF111827), // High-contrast Deep Ink text
+    surfaceContainerHighest: Color(0xFFFFFFFF), // Clean white containers
+    onSurfaceVariant: Color(0xFF4B5563), // Calm Slate secondary text
+    outlineVariant: Color(0xFFE4E7EC), // Crisp 1px divider & card border
+  ),
+  appBarTheme: const AppBarTheme(
+    backgroundColor: Color(0xFFFFFFFF),
+    foregroundColor: Color(0xFF111827),
+    elevation: 0,
+    scrolledUnderElevation: 0,
+  ),
+);
+
+
 class NavigationBarApp extends StatelessWidget {
   const NavigationBarApp({super.key});
 

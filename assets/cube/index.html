@@ -56,6 +56,10 @@
         const moveQueue = [];
         let isDragging = false;
         let isAnimating = false;
+        let currentAnimFrameId = null;
+        let activePivot = null;
+        let stageFlipTimeoutId = null;
+        let playbackSpeed = 1.0;
         let startPoint = { x: 0, y: 0 };
         let intersectedCubie = null;
         let intersectedNormal = null;
@@ -71,7 +75,6 @@
         const cubieSize = 0.96;
 
         // Yellow on Top (U, y=+1), White on Bottom (D, y=-1)
-        // Matches all your U/R/L/F/D algorithms directly!
         const COLORS = {
             R: 0xb90000, // Red (Right, x = +1)
             L: 0xff5900, // Orange (Left, x = -1)
@@ -116,17 +119,16 @@
             }
         }
 
-        // Grey-out training wheels per stage (White is y = -1, Middle is y = 0, Yellow is y = +1)
         function isCubieRelevantForStage(cubie, stage) {
             const { y } = cubie.userData.home;
             const type = cubie.userData.type;
             if (stage === 0 || stage >= 8) return true;
             if (type === 'center') return true;
-            if (stage === 1) return y === -1 && type === 'edge'; // White Cross edges
-            if (stage === 2) return y === -1; // Full White layer
-            if (stage === 3) return y <= 0;   // White layer + Middle layer edges
-            if (stage === 4 || stage === 5) return y <= 0 || type === 'edge'; // F2L + Yellow Cross edges
-            return true; // Stages 6 & 7: all pieces visible
+            if (stage === 1) return y === -1 && type === 'edge';
+            if (stage === 2) return y === -1;
+            if (stage === 3) return y <= 0;
+            if (stage === 4 || stage === 5) return y <= 0 || type === 'edge';
+            return true;
         }
 
         function applyStageMask(stage) {
@@ -153,7 +155,6 @@
             return Math.abs(cubie.quaternion.w) > 0.99;
         }
 
-        // Stage 4 check: all 4 Yellow edges on Top (y = +1) have their Yellow sticker facing UP (+Y)
         function isYellowCrossOriented() {
             const yellowEdges = cubies.filter(c => c.userData.home.y === 1 && c.userData.type === 'edge');
             return yellowEdges.every(edge => {
@@ -162,7 +163,6 @@
             });
         }
 
-        // Stage 6 check: all 4 Yellow corners sit at their home XYZ coordinates (orientation doesn't matter yet)
         function areYellowCornersPositioned() {
             const yellowCorners = cubies.filter(c => c.userData.home.y === 1 && c.userData.type === 'corner');
             return yellowCorners.every(c =>
@@ -191,7 +191,6 @@
             return COLORS.core;
         }
 
-        //checks if all 6 faces have 9 matching stickers
         function isWholeCubeSolved() {
             const faces = [
                 { axis: 'x', coord: 1, dir: new THREE.Vector3(1, 0, 0) },
@@ -216,14 +215,11 @@
             let passed = false;
 
             if (currentStage === 1) {
-                // White Cross solved on bottom (or top if user built it on top)
                 const whiteEdges = cubies.filter(c => c.userData.home.y === -1 && c.userData.type === 'edge');
                 passed = whiteEdges.every(edge => {
                     if (Math.round(edge.position.y) !== 1) return false;
-                    // check if white sticker point up
                     const whiteLocalNormal = new THREE.Vector3(0, -1, 0).applyQuaternion(edge.quaternion);
                     if (whiteLocalNormal.y < 0.95) return false;
-                    // check if sticker matches side center
                     const centerBelow = cubies.find(c =>
                         c.userData.type === 'center' &&
                         Math.round(c.position.x) === Math.round(edge.position.x) &&
@@ -236,40 +232,44 @@
                     return edgeSideDir.dot(centerSideDir) > 0.95;
                 });
             } else if (currentStage === 2) {
-                // Entire White layer solved
                 passed = cubies.filter(c => c.userData.home.y === -1).every(isCubieSolved);
             } else if (currentStage === 3) {
-                // First Two Layers (White + Middle edges) solved
                 passed = cubies.filter(c => c.userData.home.y <= 0).every(isCubieSolved);
             } else if (currentStage === 4) {
-                // F2L solved + Yellow Cross oriented on top
                 const f2lDone = cubies.filter(c => c.userData.home.y <= 0).every(isCubieSolved);
                 passed = f2lDone && isYellowCrossOriented();
             } else if (currentStage === 5) {
-                // F2L + all 4 Yellow edges permuted & oriented
                 passed = cubies.filter(c => c.userData.home.y <= 0 || c.userData.type === 'edge').every(isCubieSolved);
             } else if (currentStage === 6) {
-                // F2L + Yellow edges solved + Yellow corners in right spots
                 const edgesDone = cubies.filter(c => c.userData.home.y <= 0 || c.userData.type === 'edge').every(isCubieSolved);
                 passed = edgesDone && areYellowCornersPositioned();
             } else if (currentStage >= 7) {
-                // Full cube solved!
                 passed = isWholeCubeSolved();
             }
-
             if (passed) {
                 sendToFlutter('STAGE_COMPLETE:' + currentStage);
             }
             return passed;
         }
-
         function sendToFlutter(message) {
             if (window.CubeCourseBridge) {
                 window.CubeCourseBridge.postMessage(message);
             }
         }
-
         function resetCube() {
+            if (currentAnimFrameId !== null) {
+                cancelAnimationFrame(currentAnimFrameId);
+                currentAnimFrameId = null;
+            }
+            if (stageFlipTimeoutId !== null) {
+                clearTimeout(stageFlipTimeoutId);
+                stageFlipTimeoutId = null;
+            }
+            if (activePivot !== null) {
+                [...activePivot.children].forEach(c => scene.attach(c));
+                scene.remove(activePivot);
+                activePivot = null;
+            }
             isAnimating = false;
             moveQueue.length = 0;
             cubies.forEach(cubie => {
@@ -280,7 +280,6 @@
             });
             applyStageMask(currentStage);
         }
-
         const MOVE_MAP = {
             "R": ['x', 1, -1], "R'": ['x', 1, 1], "R2": ['x', 1, 2],
             "L": ['x', -1, 1], "L'": ['x', -1, -1], "L2": ['x', -1, 2],
@@ -288,9 +287,8 @@
             "D": ['y', -1, 1], "D'": ['y', -1, -1], "D2": ['y', -1, 2],
             "F": ['z', 1, -1], "F'": ['z', 1, 1], "F2": ['z', 1, 2],
             "B": ['z', -1, 1], "B'": ['z', -1, -1], "B2": ['z', -1, 2],
-            "FLIP": ['x', 'ALL', 2] // Rotates whole cube 180 degrees vertically
+            "FLIP": ['x', 'ALL', 2]
         };
-
         function applyInstantMove(axis, coord, dir) {
             const pivot = new THREE.Group();
             scene.add(pivot);
@@ -325,32 +323,23 @@
             turnCount = 0;
             hasOrbited = false;
             resetCube();
-            // Natural top-front-right view so Yellow (U) is on top and Green (F) is in front
             camera.position.set(5.5, 5.5, 5.5);
             controls.update();
             if (!autoScramble || stageNumber === 0) return;
-            // Exact setups tailored to your algorithms in rubiks_course_data.dart:
             const stageSetups = {
-                // Stage 1: Flips cube so White is on TOP, then scrambles the 4 White Cross edges
                 1: "FLIP F2 R2 U' L2 D B2 U R2",
-                // Stage 2: Pops ALL 4 White corners into the top layer while keeping the White Cross solved on the bottom
                 2: "R U R' U' R U R' U' U L U L' U L U L' U B U B' U B U B' U F U F' U F U F'",
-                // Stage 3: Pops ALL 4 middle-layer edges into the top layer while keeping the White bottom layer solved
                 3: "U R U' R' U' F' U F U2 U' L' U L U F U' F' U2 U' B' U B U L U' L' U U B U' B' U' R' U R",
-                // Stage 4: Flips ALL 4 top Yellow edges so ONLY the Yellow center dot shows on top (Dot -> Arrow -> Line -> Cross)
                 4: "F U R U' R' F' U2 F U R U' R' F'",
-                // Stage 5: Creates adjacent matching Yellow edges ready for R U U R' U' R U' R'
                 5: "R U R' U R U2 R' U",
-                // Stage 6: Twists 3 corners + cycles them 2 steps away + offsets top layer so user must align & run algorithm twice
                 6: "D' R' D R D' R' D R U D' R' D R D' R' D R U D' R' D R D' R' D R U2 L' U R U' L U R' U' L' U R U' L U R' U' U2",
-                // Stage 7: Twists 3 Yellow corners in place ready for R' D' R D (or Flip + R U R' U')
                 7: "D' R' D R D' R' D R U D' R' D R D' R' D R U D' R' D R D' R' D R U2"
             };
             if (stageNumber >= 8) {
                 const axes = ['x', 'y', 'z'];
-                const coords = [-1, 0, 1];
+                const coords = [-1, 1];
                 const dirs = [-1, 1];
-                for (let i = 0; i < 20; i++) {
+                for (let i = 0; i < 25; i++) {
                     const a = axes[Math.floor(Math.random() * 3)];
                     const c = coords[Math.floor(Math.random() * 3)];
                     const d = dirs[Math.floor(Math.random() * 2)];
@@ -358,19 +347,17 @@
                 }
             } else if (stageSetups[stageNumber]) {
                 applyInstantAlgorithm(stageSetups[stageNumber]);
-
-                //starting upside down on stage 2
                 if (stageNumber === 2) {
                     applyInstantMove('x', 'ALL', 2);
-                    setTimeout(() => {
+                    stageFlipTimeoutId = setTimeout(() => {
+                        stageFlipTimeoutId = null;
                         moveQueue.push(['x', 'ALL', 2]);
                         processMoveQueue();
                     }, 350);
                 }
-
-                //starting upside down on stage 7
                 if (stageNumber === 7) {
-                    setTimeout(() => {
+                    stageFlipTimeoutId = setTimeout(() => {
+                        stageFlipTimeoutId = null;
                         moveQueue.push(['x', 'ALL', 2]);
                         processMoveQueue();
                     }, 350);
@@ -379,21 +366,22 @@
         };
         window.playAlgorithm = function (algString) {
             const cleaned = algString
-                .replaceAll('*FLIP CUBE*', '')
-                .replaceAll('*flip cube*', '');
+                .replaceAll('FLIP CUBE', '')
+                .replaceAll('flip cube', '');
             const tokens = cleaned.trim().split(/\s+/);
             tokens.forEach(t => {
                 if (MOVE_MAP[t]) moveQueue.push(MOVE_MAP[t]);
             });
             processMoveQueue();
         };
-        
         window.flipCube = function () {
             if (isAnimating) return;
             moveQueue.push(['x', 'ALL', 2]);
             processMoveQueue();
         };
-        
+        window.setPlaybackSpeed = function (speed) {
+            playbackSpeed = speed || 1.0;
+        };
         function processMoveQueue() {
             if (isAnimating) return;
             if (moveQueue.length === 0) {
@@ -462,31 +450,27 @@
             const sliceCoord = Math.round(intersectedCubie.position[axis]);
             rotateSlice(axis, sliceCoord, dir, false);
         }
-        let playbackSpeed = 1.0;
-
-        window.setPlaybackSpeed = function (speed) {
-            playbackSpeed = speed || 1.0;
-        };
-
         function rotateSlice(axis, coord, dir, isQueuedMove) {
             isAnimating = true;
             const pivot = new THREE.Group();
+            activePivot = pivot;
             scene.add(pivot);
             const sliceCubies = coord === 'ALL'
                 ? [...cubies]
                 : cubies.filter(c => Math.round(c.position[axis]) === coord);
             sliceCubies.forEach(c => pivot.attach(c));
             const targetAngle = (Math.PI / 2) * dir;
-            const baseDuration = coord === 'ALL' ? 400: 220;
+            const baseDuration = coord === 'ALL' ? 400 : 220;
             const duration = baseDuration / playbackSpeed;
             const startTime = performance.now();
             function animateTurn(now) {
+                if (!isAnimating || activePivot !== pivot) return;
                 const elapsed = now - startTime;
                 const progress = Math.min(elapsed / duration, 1);
                 const ease = 1 - Math.pow(1 - progress, 3);
                 pivot.rotation[axis] = targetAngle * ease;
                 if (progress < 1) {
-                    requestAnimationFrame(animateTurn);
+                    currentAnimFrameId = requestAnimationFrame(animateTurn);
                 } else {
                     pivot.updateMatrixWorld();
                     sliceCubies.forEach(c => {
@@ -498,6 +482,8 @@
                         );
                     });
                     scene.remove(pivot);
+                    activePivot = null;
+                    currentAnimFrameId = null;
                     isAnimating = false;
                     if (!isQueuedMove) {
                         turnCount++;
@@ -508,7 +494,7 @@
                     }
                 }
             }
-            requestAnimationFrame(animateTurn);
+            currentAnimFrameId = requestAnimationFrame(animateTurn);
         }
         function handleResize() {
             const w = window.innerWidth || 360;

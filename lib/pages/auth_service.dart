@@ -30,7 +30,7 @@ static Future<UserCredential?> signInWithGoogle() async {
   await GoogleSignIn.instance.initialize();
   final GoogleSignInAccount googleUser = await GoogleSignIn.instance.authenticate();
 
-  final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+  final GoogleSignInAuthentication googleAuth = googleUser.authentication;
   final AuthCredential credential = GoogleAuthProvider.credential(
     idToken: googleAuth.idToken,
   );

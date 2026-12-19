@@ -68,9 +68,9 @@ final List<Course> mockCourses = [
     title: 'Car Maintenance Basics',
     category: 'Life Skills',
     description:
-        'Learn essential roadside and under-the-hood checks every driver should know, from jump-starting a dead battery to changing a flat tyre safely.',
+        'Learn essential roadside and under the hood checks every driver should know, from jump starting a dead battery to changing a flat tyre safely.',
     whatYouWillLearn: [
-      'How to safely jump-start a dead battery',
+      'How to safely jump start a dead battery',
       'Checking engine oil, coolant, and tyre pressure',
       'Step by step flat tyre replacement',
     ],
@@ -104,7 +104,7 @@ final List<Course> mockCourses = [
   ),
   Course(
     id: '3',
-    title: 'How to do a front flip',
+    title: 'Learning a Front Flip',
     category: 'Sports',
     description:
         'Break down the mechanics of a clean forward tuck flip safely, from punch-takeoff drills and air awareness to spotting your landing.',
@@ -122,7 +122,7 @@ final List<Course> mockCourses = [
   ),
   Course(
     id: '4',
-    title: 'How to do a back flip',
+    title: 'Learning a Back Flip',
     category: 'Sports',
     description:
         'Overcome fear of going backwards with progressive drills that build confidence, vertical set height, and safe rotation control.',
@@ -158,20 +158,110 @@ final List<Course> mockCourses = [
   ),
   Course(
     id: '6',
-    title: 'Investing & Index Funds',
-    category: 'Finance',
+    title: 'Skateboarding Basics',
+    category: 'Sport',
     description:
-        'Cut through financial jargon and understand how broad-market index funds, compound growth, and long-term consistency build real wealth.',
+        'Learn the basics of skateboarding through a broken down learning process which encourages people of all skill learns to understand the process.',
     whatYouWillLearn: [
-      'How index funds work compared to individual stock picking',
-      'Understanding expense ratios and compound returns',
-      'Building a simple, automated long-term strategy',
+      'Foot positioning',
+      'Traveling',
+      'Intermediate movements like an ollie',
     ],
     rating: 4.9,
     reviewCount: 205,
     durationMinutes: 55,
-    difficulty: Difficulty.advanced,
+    difficulty: Difficulty.beginner,
     accentColor: Colors.indigo,
-    icon: Icons.show_chart_rounded,
+    icon: Icons.skateboarding_rounded,
+  ),
+  Course(
+    id: '7',
+    title: 'Simple Butterfly Knife Tricks',
+    category: 'Sport',
+    description:
+        'Learn the basics of handling a Butterfly knife...',
+    whatYouWillLearn: [
+      'Safety Aspects',
+      'Trick 1...',
+      'Trick 2...',
+    ],
+    rating: 4.7,
+    reviewCount: 205,
+    durationMinutes: 30,
+    difficulty: Difficulty.intermediate,
+    accentColor: Colors.indigo,
+    icon: Icons.front_hand_rounded,
+  ),
+  Course(
+    id: '8',
+    title: 'Card shuffling',
+    category: 'Party Tricks',
+    description:
+        'Learn multiple card shuffling tricks that are sure to impress on watchers...',
+    whatYouWillLearn: [
+      'Trick 1...',
+      'Trick 2...',
+      'Trick 3...',
+    ],
+    rating: 4.8,
+    reviewCount: 205,
+    durationMinutes: 20,
+    difficulty: Difficulty.beginner,
+    accentColor: Colors.indigo,
+    icon: Icons.front_hand_rounded,
+  ),
+  Course(
+    id: '9',
+    title: 'Juggling',
+    category: 'Party Tricks',
+    description:
+        'Learn the basics of Juggling broken into parts to ensure confidence in movements as you progress to more and more balls!',
+    whatYouWillLearn: [
+      'Getting comfortable with hands movements',
+      'Handling juggling balls one at a time',
+      'Trick 3...',
+    ],
+    rating: 4.9,
+    reviewCount: 205,
+    durationMinutes: 30,
+    difficulty: Difficulty.beginner,
+    accentColor: Colors.indigo,
+    icon: Icons.front_hand_rounded,
+  ),
+  Course(
+    id: '10',
+    title: 'Pen Spinning',
+    category: 'Party Tricks',
+    description:
+        'Learn how to spin a pen around your thumb',
+    whatYouWillLearn: [
+      'Getting comfortable with hands movements',
+      'Trick 2...',
+      'Trick 3...',
+    ],
+    rating: 4.9,
+    reviewCount: 205,
+    durationMinutes: 30,
+    difficulty: Difficulty.beginner,
+    accentColor: Colors.indigo,
+    icon: Icons.front_hand_rounded,
+  ),
+  Course(
+    id: '11',
+    title: 'Rolling a Coin Across Your Knuckles',
+    category: 'Party Tricks',
+    description:
+        'Learn how to roll coins over your knuckles',
+    whatYouWillLearn: [
+      'Getting comfortable with hands movements',
+      'Trick 2...',
+      'Trick 3...',
+    ],
+    rating: 4.9,
+    reviewCount: 205,
+    durationMinutes: 40,
+    difficulty: Difficulty.beginner,
+    accentColor: Colors.indigo,
+    icon: Icons.front_hand_rounded,
   ),
 ];

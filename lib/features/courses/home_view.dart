@@ -26,7 +26,7 @@ class _HomeViewState extends State<HomeView> {
   Difficulty? _selectedDifficulty;
   SortOption _currentSort = SortOption.highestRated;
   bool _hideCompleted = false;
-  bool _hideComingSoon = false;
+  bool _hideComingSoon = true;
   bool _isTwoColumns = false;
   Set<String> _completedCourseIds = {};
   String? _expandedCourseId = '2';
@@ -61,7 +61,7 @@ class _HomeViewState extends State<HomeView> {
     _selectedDifficulty = null;
     _currentSort = SortOption.highestRated;
     _hideCompleted = false;
-    _hideComingSoon = false;
+    _hideComingSoon = true;
   }
 
   List<Course> get _filteredCourses {

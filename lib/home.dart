@@ -59,12 +59,12 @@ class _NavigationExampleState extends State<NavigationExample> {
     );
   }
 
-  PreferredSizeWidget _buildTopBanner(ColorScheme colorScheme) {
+  PreferredSizeWidget _buildTopBanner(ColorScheme colorScheme) { //Filter and sort pop up
     return PreferredSize(
       preferredSize: const Size.fromHeight(64),
       child: Container(
         decoration: BoxDecoration(
-          color: colorScheme.surface,
+          color: colorScheme.surfaceContainerHighest,
           border: Border(
             bottom: BorderSide(color: colorScheme.outlineVariant, width: 1),
           ),
@@ -82,7 +82,7 @@ class _NavigationExampleState extends State<NavigationExample> {
                 Text(
                   'Older Brother',
                   style: TextStyle(
-                    fontSize: 22,
+                    fontSize: 26,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.5,
                     color: colorScheme.onSurface,
@@ -124,7 +124,7 @@ class _NavigationExampleState extends State<NavigationExample> {
     );
   }
 
-  @override
+  @override // Nav bar
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
 
